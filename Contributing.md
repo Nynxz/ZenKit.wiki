@@ -16,8 +16,8 @@ API (`comfy_api.latest`).
 
 ```
 packages/
-  types     @nynxz/zenkit-types    npm     the window.ZenKit contract, types only
-  client    @nynxz/zenkit-client   npm     SDK for ZenKit plugins
+  client    @nynxz/zenkit-client   npm     the window.ZenKit contract (src/contract.ts) + SDK
+            client/comfy.d.ts              ambient @comfy/* types every tsconfig includes
   ui        @nynxz/zenkit-ui       npm     Vue components
   nodekit   @nynxz/zenkit-nodekit  npm     node-pack frontend toolkit + Vite preset
   theme     @nynxz/zenkit-theme    private token engine, theme packs
@@ -46,9 +46,11 @@ The same import resolves differently depending on who is building.
 | External node pack with a `link:` override       | `exports` → `dist/`                                                                       | Yes                                     |
 | External node pack from npm                      | the published `dist/`                                                                     | n/a                                     |
 
-`types`, `theme` and `core` export `src/index.ts` directly and have no build. `client`, `ui` and
+`theme` and `core` export `src/index.ts` directly and have no build. `client`, `ui` and
 `nodekit` build to `dist/` (Vite for JS, `tsc`/`vue-tsc -p tsconfig.build.json` for
-declarations). That is why `pnpm check` builds before it typechecks, and why CI does the same:
+declarations). nodekit's build also bundles the client source it shares and emits its
+declarations next to it (`dist/types/`), and copies `packages/client/comfy.d.ts` to its own
+`comfy.d.ts` for node packs: edit the client one. That is why `pnpm check` builds before it typechecks, and why CI does the same:
 nothing prebuilt is committed.
 
 > Note: most plugins' `tsconfig.json` repeat every `paths` entry from `tsconfig.plugin.json`,
@@ -84,9 +86,9 @@ gitignored, so a fresh clone has no frontend until you build.
 2. `pnpm build` (or `pnpm dev`), then reload the browser. Restart ComfyUI only after Python
    changes.
 
-> Note: ComfyUI-ZenKit's `dev` script watches `js/main.js` only. After changing `ui` or `client`
-> source, run `pnpm --filter comfyui-zenkit build` to rebuild `runtime/`, or the other plugins keep
-> loading the old shared copy.
+ComfyUI-ZenKit's `dev` script (`dev.mjs`) watches both of its builds: `js/main.js` and the shared
+`runtime/` that the other plugins load `ui` and `client` from, so a change to either package's
+source reaches every plugin.
 
 ## Shared runtime vs bundled
 
@@ -142,7 +144,7 @@ There are three GitHub workflows in `.github/workflows/`.
 | Workflow           | Trigger                       | Does                                                   |
 | ------------------ | ----------------------------- | ------------------------------------------------------ |
 | `ci`               | push to `main`, pull requests | `pnpm install --frozen-lockfile`, `pnpm check`         |
-| `publish-npm`      | manual (`workflow_dispatch`)  | Publishes the four npm packages                        |
+| `publish-npm`      | manual (`workflow_dispatch`)  | Publishes the three npm packages                       |
 | `publish-registry` | manual (`workflow_dispatch`)  | Builds a plugin and publishes it to the Comfy registry |
 
 ### publish-npm
@@ -152,8 +154,8 @@ There are three GitHub workflows in `.github/workflows/`.
 2. Run the workflow. The `dry-run` input defaults to **true** (pack and inspect only); untick it
    to publish.
 
-What it does: `pnpm check`, then `pnpm pack` for `types`, `ui`, `nodekit`, `client` (in that
-order: `client` depends on `types`), then `npm publish` of each tarball with `--access public`.
+What it does: `pnpm check`, then `pnpm pack` for `ui`, `nodekit`, `client`, then `npm publish`
+of each tarball with `--access public`.
 
 - pnpm packs because it rewrites `workspace:*` to real versions; npm would ship them verbatim.
 - npm publishes because it supports npm trusted publishing (OIDC) and provenance; there is no

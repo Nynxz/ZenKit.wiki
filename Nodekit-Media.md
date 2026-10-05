@@ -4,7 +4,7 @@ Helpers for node widgets that hold pictures, video or audio: accept drops, uploa
 ComfyUI's folders, and build `/view` URLs. They work with or without ZenKit.
 
 > Unreleased, not yet on npm: everything on this page except `viewUrl` is in nodekit's working
-> tree (`packages/nodekit/src/mediaRefs.ts`, `mediaLibrary.ts`) but not in
+> tree (`packages/nodekit/src/mediaRefs.ts`, `mediaLibrary.ts`, `packMedia.ts`) but not in
 > `@nynxz/zenkit-nodekit@0.2.0`. Consumers build against it through a `link:` override (see
 > [Nodekit pack pattern](Nodekit-Pack-Pattern#developing-against-a-local-zenkit-pnpm-overrides)).
 
@@ -53,7 +53,7 @@ async function onDrop(e: DragEvent) {
 | `uploadMediaFile` | `(file: File, subfolder = 'zenkit') => Promise<string>`                               | POSTs to ComfyUI's `/upload/image`, returns `input/<subfolder>/<name>`. Throws on a non-OK response.                       |
 | `parseMediaRef`   | `(ref: string) => { type, subfolder, filename } \| null`                              | Null unless the first segment is `input`, `output` or `temp`                                                               |
 | `mediaRefUrl`     | `(ref: string) => string`                                                             | `/view` URL for a ref (via `viewUrl`); returns non-refs unchanged                                                          |
-| `mediaKind`       | `(ref: string) => 'image' \| 'video' \| 'audio'`                                      | By extension; anything unknown is `'image'`                                                                                |
+| `mediaKind`       | `(ref: string) => 'image' \| 'video' \| 'audio'`                                      | By extension; anything unknown is `'image'`, and so is GIF. The client's `mediaKindOf`, under the name packs know it by.   |
 | `viewUrl`         | `(record: Record<string, string>) => string`                                          | ComfyUI `/view?…` from a saved-image record (`{filename, subfolder, type}`), base-path safe, cache-busted. Published.      |
 
 ### What `readMediaDrop` accepts
@@ -74,48 +74,40 @@ Rules:
 - Call `e.preventDefault()` when you accept the drop.
 - Only file drops return more than one ref.
 
-> Note: nodekit's `mediaKind` treats `.gif` as video. The packs' Python `media_api.py` and
-> `@nynxz/zenkit-client`'s `mediaKindOf` treat it as an image.
-
 ### Reusing files already on the server
 
-The third argument replaces the upload. Both real packs pass `uploadOrReuse`, which hashes the
-file and asks the pack's `/media/find` route whether the same bytes are already in `input/`:
+The third argument replaces the upload. `createNodekit` provides `uploadOrReuse`, which hashes the
+file (SHA-256, in the browser) and asks the pack's `/media/find` route whether the same bytes are
+already somewhere in `input/`, under any name. Only new files are uploaded:
 
 ```ts
-// frontend/lib/inputReuse.ts (identical in NynxzNodes and ZenCut)
-import { route, uploadMediaFile } from '@/framework'
-
-async function sha256(file: File): Promise<string | null> {
-  if (!crypto?.subtle) return null
-  const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer())
-  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('')
-}
-
-async function existingInput(file: File): Promise<string | null> {
-  try {
-    const hash = await sha256(file)
-    if (!hash) return null
-    const res = await fetch(`${route('media/find')}?size=${file.size}&sha256=${hash}`)
-    if (!res.ok) return null
-    return ((await res.json()) as { ref: string | null }).ref
-  } catch {
-    return null
-  }
-}
-
-export async function uploadOrReuse(file: File, subfolder: string): Promise<string> {
-  return (await existingInput(file)) ?? uploadMediaFile(file, subfolder)
-}
+// frontend/framework.ts
+export const { route, mediaLibrary, thumbUrl, uploadOrReuse, mediaInfo /* … */ } =
+  createNodekit(manifest)
 ```
 
 ```ts
 // ZenCut components/CutEditor.vue
+import { readMediaDrop, uploadOrReuse } from '@/framework'
 const refs = await readMediaDrop(e, 'zencut', uploadOrReuse)
 ```
 
-> Note: `uploadOrReuse` fetches `route('media/find')` without `api.apiURL`, so under a ComfyUI
-> base path the lookup misses and every drop uploads a copy. Wrap the URL in `api.apiURL(...)`.
+It also works on its own: NynxzNodes saves a rendered contact sheet with
+`uploadOrReuse(new File([blob], name), 'h3studio')`. Every lookup goes through `api.apiURL`, so it
+works under a ComfyUI base path. Without `crypto.subtle` (a plain-http, non-localhost page), or if
+the lookup fails, it simply uploads.
+
+## Pack media helpers
+
+Bound to the pack's `route('media')` by `createNodekit`, alongside `uploadOrReuse`:
+
+| Member          | Signature                                               | Description                                                                                                                                           |
+| --------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `thumbUrl`      | `(ref: string, size = 256) => string`                   | `<route>/thumb?type&name&size`, base-path safe: a cached JPEG of a picture or a video's first frame. `''` for audio or anything not a ref.            |
+| `uploadOrReuse` | `(file: File, subfolder = 'zenkit') => Promise<string>` | The ref of an `input/` file with the same bytes, else `uploadMediaFile(file, subfolder)`                                                              |
+| `mediaInfo`     | `(ref: string) => Promise<MediaInfo \| null>`           | `<route>/info`: `{ kind, duration, width, height, fps, hasAudio }`, each `null` where the server can't tell. `null` for a missing or unreadable file. |
+
+`createPackMedia(route)` builds the same three for any other route.
 
 ## mediaLibrary
 
@@ -167,61 +159,31 @@ const refs = ref<string[]>([])
 For any other route, call `createMediaLibrary(route)` yourself.
 
 > Note: every `createNodekit` builds a library, which assumes the pack serves `/<ns>/media`. A pack
-> without those routes gets a library whose `list()` fails with 404; that is harmless unless you use
-> it.
+> that runs `zenkit-nodekit sync` does ([below](#pack-side-python-routes)); one without those routes
+> gets a library whose `list()` fails with 404, which is harmless unless you use it.
 
 ## Pack-side Python routes
 
-The library and `uploadOrReuse` need three routes. nodekit ships no Python; both packs carry a
-copy of `nodes/_lib/media_api.py` (ZenCut's is NynxzNodes' with the namespace replaced), imported
-for its side effect in `nodes/__init__.py`:
-
-```python
-from ._lib import media_api  # noqa: F401  (registers /zencut/media* routes on import)
-```
+`mediaLibrary` and the pack media helpers need four routes. `zenkit-nodekit sync` vendors them into
+the pack as `nodes/_zenkit/media_api.py`, and `comfy_entrypoint` registers them (see
+[Nodekit pack pattern](Nodekit-Pack-Pattern#python-helpers-zenkit-nodekit-sync)); the paths come
+from pack.json, so they always equal `route('media')` on the frontend.
 
 | Route                                      | Response                                                                                                                                                                                                                                        |
 | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET /<ns>/media?type=input\|output\|temp` | `{"type", "items": [{name, filename, subfolder, type, kind, size, mtime}], "truncated"}`. `name` is the path relative to the folder. Max 20000 items; hidden files and folders are skipped. 400 for an unknown folder.                          |
 | `GET /<ns>/media/thumb?type=&name=&size=`  | Cached JPEG poster for an image or a video's first frame (PIL / PyAV). `size` clamped to 32–768, default 256. 404 for missing files or audio, 415 if the file can't be decoded. Cached in `<user dir>/<ns>/thumbs`, `Cache-Control: immutable`. |
+| `GET /<ns>/media/info?ref=input/a.mp4`     | `{"kind", "duration", "width", "height", "fps", "has_audio"}`. 404 for a missing file, a non-media file or a ref outside input/output/temp; 415 if it can't be read.                                                                            |
 | `GET /<ns>/media/find?size=&sha256=`       | `{"ref": "input/sub/name.png" \| null}`. Only files of the same size are hashed; hashes are cached per `(mtime_ns, size)`.                                                                                                                      |
 
-The core of it:
+Names and refs are resolved with a `realpath` + `commonpath` guard, so they can't escape their
+folder, and thumbnail work is limited to four at a time.
 
-```python
-try:
-    from server import PromptServer
-    _routes = PromptServer.instance.routes
-except Exception:
-    _routes = None   # outside ComfyUI
-
-if _routes is not None:
-    @_routes.get("/zencut/media")
-    async def zencut_media(request):
-        folder = request.query.get("type", "input")
-        if folder not in FOLDERS:
-            return web.json_response({"error": f"unknown folder: {folder}", "items": []}, status=400)
-        items = await asyncio.to_thread(list_media, folder)
-        return web.json_response({"type": folder, "items": items, "truncated": len(items) >= MAX_ITEMS})
-
-    @_routes.get("/zencut/media/find")
-    async def zencut_media_find(request):
-        try:
-            size = int(request.query.get("size", ""))
-        except ValueError:
-            return web.json_response({"ref": None}, status=400)
-        sha256 = request.query.get("sha256", "").lower()
-        ref = await asyncio.to_thread(find_input, size, sha256) if sha256 else None
-        return web.json_response({"ref": ref})
-```
-
-The thumb route resolves `name` with a `realpath` + `commonpath` guard so it can't escape the
-folder, and limits concurrent thumbnail work with `asyncio.Semaphore(4)`.
+A GIF is an image, here as everywhere in ZenKit: its thumbnail and size come from its first frame.
+PyAV (which ComfyUI installs) is optional: without it, video thumbnails answer 415 and `info` still
+sizes pictures, but reports `null` for everything else.
 
 Full files are served by ComfyUI's own `/view`, and uploads go to its `/upload/image`.
-
-> Note: the route strings and cache directory name are hard-coded per pack, not derived from
-> `pack.json`. Keep them equal to `route('media')` on the frontend.
 
 ## Showing run results
 

@@ -2,8 +2,8 @@
 
 nodekit helpers that reach outside the widget body: popping a widget into a ZenKit panel, the
 shared viewer, title-bar buttons, slot links, mounting widgets by hand, and drags inside node
-bodies. The ZenKit ones talk to `window.ZenKit` directly (no `@nynxz/zenkit-client` import) and
-degrade when ZenKit is missing.
+bodies. The ZenKit ones share `@nynxz/zenkit-client`'s code, which nodekit bundles (a pack needs no
+client dependency), and degrade when ZenKit is missing.
 
 | Helper                                                 | Without ZenKit                             |
 | ------------------------------------------------------ | ------------------------------------------ |
@@ -162,21 +162,21 @@ Open media in ZenKit's shared fullscreen viewer.
 ```ts
 import { openViewer, viewUrl } from '@nynxz/zenkit-nodekit'
 
-openViewer(
+const handle = await openViewer(
   images.map((r) => ({ src: viewUrl(r), label: r.filename })),
-  clickedIndex,
+  { index: clickedIndex },
 )
 ```
 
 ```ts
-openViewer(items: ViewerItem[], index = 0): void
-interface ViewerItem { src: string; kind?: 'image' | 'video'; label?: string; meta?: string }
+openViewer(items: ViewerItem[], opts?: ViewerOpenOptions): Promise<ViewerHandle | null>
+interface ViewerItem { src: string; kind?: 'image' | 'video' | 'audio'; label?: string; meta?: string; onWorkflow?: () => void }
+interface ViewerOpenOptions { index?: number; onIndex?(index: number): void; onClose?(): void }
+interface ViewerHandle { close(): void; setIndex(index: number): void }
 ```
 
-Without ZenKit (or if the viewer throws) it opens `items[index].src` in a new tab.
-
-> Note: this differs from `@nynxz/zenkit-client`'s `openViewer(items, opts)`, which returns a
-> handle and accepts `kind: 'audio'`.
+It is `@nynxz/zenkit-client`'s `openViewer`. Without ZenKit it opens `items[opts.index ?? 0].src`
+in a new tab and resolves `null`.
 
 ## addNodeHeaderButton
 
@@ -241,12 +241,12 @@ export const nodeDef: Omit<NodeDef, 'widgets'> = {
 The underlying call is also exported:
 
 ```ts
-registerSlotLink(spec: { on: { node: string; input?: string; output?: string }; spawn: string }): void
+registerSlotLink(spec: { on: { node: string; input?: string; output?: string }; spawn: string }): Promise<() => void>
 ```
 
-> Note: nodekit waits up to 6 s for ZenKit (`zen:ready` or `ZenKit.ready`) and does not honour
-> `window.ZenKitPending`. If ZenKit installs later than that, slot links silently never register.
-> `@nynxz/zenkit-client`'s `registerSlotLink` waits properly and returns an unregister function.
+It waits for ZenKit with the client's `whenZen`: as long as installing takes once the host has
+announced itself (`window.ZenKitPending`), otherwise up to 6 s. It resolves to an unregister
+function, a no-op one without ZenKit.
 
 ## mountWidget
 

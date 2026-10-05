@@ -1,8 +1,9 @@
 # Working without ZenKit
 
-Every `@nynxz/zenkit-client` helper waits for the runtime and quietly does nothing (or a sensible
-fallback) when ComfyUI-ZenKit isn't installed, so one plugin build can run on both kinds of
-install.
+`@nynxz/zenkit-client` waits for the runtime and falls back sensibly when ComfyUI-ZenKit isn't
+installed, so one plugin build can run on both kinds of install. For anything without a client
+helper, call the runtime through `whenZen()`, which resolves `null` when ZenKit is absent:
+`(await whenZen())?.bus.emit('x')`.
 
 ## Minimal example
 
@@ -29,7 +30,7 @@ app.registerExtension({
 > Note: this only helps a plugin that **bundles** its own Vue and ZenKit libraries
 > (`zenPluginConfig({ sharedRuntime: false })`, the default). A `sharedRuntime: true` build
 > imports them from ComfyUI-ZenKit's `/zenkit/runtime/` route and fails to load at all without
-> it. Node packs built on nodekit talk to `window.ZenKit` directly; see
+> it. Node packs built on nodekit get the same fallbacks bundled into nodekit; see
 > [Nodekit pack pattern](Nodekit-Pack-Pattern).
 
 ## Detecting the runtime
@@ -48,6 +49,7 @@ app.registerExtension({
 | `window.ZenKit` already set                                                           | its `ready` promise (the API)                                                       |
 | `window.ZenKitPending` is true (the host script has loaded, runtime still installing) | waits for the `zen:ready` window event, with **no** timeout                         |
 | Neither                                                                               | waits up to `timeout` ms for `zen:ready`, then resolves `null` and logs one warning |
+| An earlier call already timed out (and neither of the above has changed since)        | resolves `null` at once                                                             |
 | The host's install threw                                                              | the host clears `ZenKitPending` and fires `zen:ready`, so this resolves `null`      |
 
 ComfyUI-ZenKit sets `window.ZenKitPending = true` the moment its script runs, before it fetches
@@ -70,29 +72,26 @@ window.addEventListener('zen:ready', () => console.log(window.ZenKit?.version), 
 | `timeout`         | `number`     | ms passed to `whenZen`. Default `ZEN_CONNECT_TIMEOUT`.                                           |
 
 A sidebar tab uses `sidebarIcon ?? icon ?? 'mdi mdi-application-outline'`, and its id is the
-prefixed panel id with non-alphanumerics replaced by `-`. Its `render` gets **no** `ctx`, so a
-`mountVue` component sees `ctx` as `undefined`; write panels so `ctx?.` is optional.
+prefixed panel id with non-alphanumerics replaced by `-`. Its `render` gets a `ctx` like a panel's:
+`state` / `setState` persist in `localStorage` (key `zenkit:fallback:<panel id>`), and `expose` is
+accepted but does nothing. The cleanup `render` returns runs when ComfyUI tears the tab down.
 
 With neither field set, the call logs a warning and resolves
 `{ connected: false, zen: null, unregister: () => {} }`.
 
-`widgetViews` are registered either way: they live in a window global, not in ZenKit.
-
 ## What each helper does without ZenKit
 
-| Helper                                                                                                                                            | Without ZenKit                                                                      |
-| ------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `registerZenPlugin`                                                                                                                               | Runs the fallback, `connected: false`                                               |
-| `openPanel`, `openApp`                                                                                                                            | Resolve `null`                                                                      |
-| `registerPanel`, `registerZenApp`, `registerTaskbarWidget`, `registerSlotLink`, `onSlotMiddleClick`, `onBus`, `onJob`, `onAppChange`, `onChannel` | Resolve a no-op unsubscribe                                                         |
-| `emitBus`, `setBranding`, `navigateApp`, `publishChannel`, `declareChannel`                                                                       | Do nothing                                                                          |
-| `startJob`                                                                                                                                        | Resolves a handle whose methods do nothing (`id` is `''`)                           |
-| `useJob`                                                                                                                                          | Ref stays `null`                                                                    |
-| `openViewer`                                                                                                                                      | Opens the item at `opts.index` (default 0) in a new tab; resolves `null`            |
-| `useLightbox().open`                                                                                                                              | Same new-tab fallback; `isOpen` stays false                                         |
-| `thumbUrl`                                                                                                                                        | Still returns `/zenkit/thumb?…`, which 404s (the route is served by ComfyUI-ZenKit) |
-| Drag-and-drop helpers, `mediaKindOf`, `registerWidgetView`, `getWidgetView`                                                                       | Work normally (no runtime needed)                                                   |
+| Helper                               | Without ZenKit                                                                      |
+| ------------------------------------ | ----------------------------------------------------------------------------------- |
+| `registerZenPlugin`                  | Runs the fallback, `connected: false`                                               |
+| `whenZen`                            | Resolves `null`                                                                     |
+| `startJob`                           | Resolves a handle whose methods do nothing (`id` is `''`)                           |
+| `useJob`                             | Ref stays `null`                                                                    |
+| `openViewer`                         | Opens the item at `opts.index` (default 0) in a new tab; resolves `null`            |
+| `useLightbox().open`                 | Same new-tab fallback; `isOpen` stays false                                         |
+| `mountVue`                           | Works (it only mounts a component)                                                  |
+| `thumbUrl`                           | Still returns `/zenkit/thumb?…`, which 404s (the route is served by ComfyUI-ZenKit) |
+| Drag-and-drop helpers, `mediaKindOf` | Work normally (no runtime needed)                                                   |
 
-When the host never announced itself, every async helper call waits the full
-`ZEN_CONNECT_TIMEOUT` before giving up (the result is not cached). Check `hasZenKit()` once and
-skip the calls instead of `await`ing them on a hot path.
+When the host never announced itself, the first call that needs the runtime waits the full
+`ZEN_CONNECT_TIMEOUT` before giving up. That verdict is cached, so later calls resolve at once.

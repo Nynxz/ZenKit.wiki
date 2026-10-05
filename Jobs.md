@@ -49,7 +49,19 @@ for i in range(1, 13):
 emit("myplugin:export:1", "Export batch", "done", 12, 12)
 ```
 
-There is no shared Python helper yet; copy this function. Run the work in an `asyncio` task or thread so the
+Node packs built on nodekit don't need to copy this: `zenkit-nodekit sync` generates a `jobs`
+module that sends the same event (see [Nodekit pack pattern](Nodekit-Pack-Pattern)):
+
+```python
+from ._zenkit.jobs import Job
+
+with Job("Export batch", total=12) as job:   # failures inside the block report as errors
+    for i in range(1, 13):
+        ...
+        job.update(current=i, message=f"Step {i} of 12")
+```
+
+Run the work in an `asyncio` task or thread so the
 route returns immediately. Events sent before the browser runtime has installed are buffered (up
 to 200) and replayed.
 
@@ -70,15 +82,15 @@ Omitted fields in an update keep their previous value, so a `progress` event can
 
 ## Frontend API
 
-| Call                                                    | Meaning                                                                                                                 |
-| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `startJob(name, opts?)` / `zen.jobs.start(name, opts?)` | Start a job and return a `JobHandle`. Passing the `id` of an existing job reuses that entry, with `current` reset to 0. |
-| `opts`                                                  | `{ id?, total?, message?, source? }`. `id` defaults to `frontend:<time>:<n>`.                                           |
-| `handle.update({ current?, total?, message? })`         | Progress.                                                                                                               |
-| `handle.done(message?)`, `handle.fail(message?)`        | Finish.                                                                                                                 |
-| `zen.jobs.list()`                                       | Running jobs plus up to 10 finished in the last minute.                                                                 |
-| `zen.jobs.get(id)`                                      | One job or `null`.                                                                                                      |
-| `zen.jobs.on(cb)` / `onJob(cb)`                         | Every job update. Returns unsubscribe.                                                                                  |
+| Call                                                    | Meaning                                                                                                                                                                                        |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `startJob(name, opts?)` / `zen.jobs.start(name, opts?)` | Start a job and return a `JobHandle`. Passing the `id` of a job still running continues it: progress and start time stay, only the given options change. A finished job's id starts it afresh. |
+| `opts`                                                  | `{ id?, total?, message?, source? }`. `id` defaults to `frontend:<time>:<n>`.                                                                                                                  |
+| `handle.update({ current?, total?, message? })`         | Progress.                                                                                                                                                                                      |
+| `handle.done(message?)`, `handle.fail(message?)`        | Finish.                                                                                                                                                                                        |
+| `zen.jobs.list()`                                       | Running jobs plus up to 10 finished in the last minute.                                                                                                                                        |
+| `zen.jobs.get(id)`                                      | One job or `null`.                                                                                                                                                                             |
+| `zen.jobs.on(cb)`                                       | Every job update. Returns unsubscribe.                                                                                                                                                         |
 
 ### Watching a job in Vue
 

@@ -1,8 +1,8 @@
 # API reference
 
 The whole `window.ZenKit` object, then every export of `@nynxz/zenkit-client`. Import types from
-`@nynxz/zenkit-client` (it re-exports `@nynxz/zenkit-types`). One line per member; follow the
-links for details.
+`@nynxz/zenkit-client`, which owns the contract, with `import type`. One line per member; follow
+the links for details.
 
 ## `window.ZenKit`
 
@@ -19,7 +19,8 @@ links for details.
 | Member       | Signature                                             |
 | ------------ | ----------------------------------------------------- |
 | `open`       | `(spec: PanelSpec) => PanelHandle`                    |
-| `close`      | `(id: string) => void`                                |
+| `open`       | `(id: string) => PanelHandle \| null` (registered id) |
+| `close`      | `(id: string, opts?: { keep?: boolean }) => void`     |
 | `get`        | `(id: string) => PanelHandle \| null`                 |
 | `list`       | `() => string[]`                                      |
 | `register`   | `(reg: PanelRegistration) => () => void`              |
@@ -173,19 +174,42 @@ The ownership ledger the Zen Inspector reads. `registerZenPlugin` reports into i
 | `registered` | `() => RegisteredPlugin[]`                 |
 | `get`        | `(id: string) => RegisteredPlugin \| null` |
 
-### Chrome setters ([guide](Storage-and-Bus#chrome-setters))
+### `workspaces` ([guide](Panels-and-Workspaces#zenworkspaces))
 
-| Member                    | Signature                                    |
-| ------------------------- | -------------------------------------------- |
-| `setBranding`             | `(b: { logo?; title? }) => void`             |
-| `setTaskbarPos`           | `(pos: 'top' \| 'bottom') => void`           |
-| `setMinimizedAnchor`      | `(a: 'left' \| 'center' \| 'right') => void` |
-| `setAbsorbComfyButtons`   | `(on: boolean) => void`                      |
-| `setAbsorbCanvasControls` | `(on: boolean) => void`                      |
-| `setAppUrlSync`           | `(on: boolean) => void`                      |
-| `setSidebarAutohide`      | `(on: boolean) => void`                      |
-| `setFloatingSidebar`      | `(on: boolean) => void`                      |
-| `setDebug`                | `(verbose: boolean) => void`                 |
+| Member     | Signature                                               |
+| ---------- | ------------------------------------------------------- |
+| `list`     | `() => WorkspaceInfo[]` (`{ id, name }`)                |
+| `current`  | `() => string \| null`                                  |
+| `create`   | `(name?: string) => string`                             |
+| `activate` | `(id: string \| null) => void`                          |
+| `rename`   | `(id: string, name: string) => void`                    |
+| `remove`   | `(id: string) => void`                                  |
+| `tile`     | `(panelId: string) => void`                             |
+| `onChange` | `(cb: (current: string \| null) => void) => () => void` |
+
+### `docks` ([guide](Panels-and-Workspaces#zendocks))
+
+| Member | Signature                                                                    |
+| ------ | ---------------------------------------------------------------------------- |
+| `get`  | `(side: DockZoneSide) => DockState` (`{ members, active, size, collapsed }`) |
+| `set`  | `(side: DockZoneSide, patch: { active?; size?; collapsed? }) => void`        |
+
+`DockZoneSide` is `'left' | 'right' | 'bottom'`.
+
+### `chrome` ([guide](Storage-and-Bus#chrome-settings))
+
+| Member     | Signature                                         |
+| ---------- | ------------------------------------------------- |
+| `get`      | `() => ChromeSettings`                            |
+| `set`      | `(patch: Partial<ChromeSettings>) => void`        |
+| `onChange` | `(cb: (s: ChromeSettings) => void) => () => void` |
+
+### `branding` ([guide](Storage-and-Bus#branding))
+
+| Member | Signature                            |
+| ------ | ------------------------------------ |
+| `get`  | `() => Branding` (`{ logo, title }`) |
+| `set`  | `(b: Partial<Branding>) => void`     |
 
 ### Globals
 
@@ -197,17 +221,31 @@ The ownership ledger the Zen Inspector reads. `registerZenPlugin` reports into i
 
 ## `@nynxz/zenkit-client`
 
-Every async helper waits for the runtime and degrades when it is absent; see
-[Working without ZenKit](Working-Without-ZenKit).
+The client exports only what adds something over `window.ZenKit`: a fallback when ZenKit is
+absent, the one-call plugin registration, Vue integration, and DOM and drag helpers. For
+everything else, call the runtime directly:
+
+```ts
+import { getZenKit, whenZen } from '@nynxz/zenkit-client'
+
+const zen = await whenZen() // null when ZenKit isn't installed
+zen?.bus.emit('myplugin:selected', { id: 42 })
+const off = zen?.channels.subscribe('preview', (img) => show(img)) ?? (() => {})
+
+getZenKit()?.apps.navigate('datasets/item/42') // sync code, once ZenKit is up
+```
+
+See [Working without ZenKit](Working-Without-ZenKit) for what each export does when ZenKit is
+absent.
 
 ### Detection
 
-| Export                | Signature                                          |
-| --------------------- | -------------------------------------------------- |
-| `getZenKit`           | `() => ZenKitApi \| null`                          |
-| `hasZenKit`           | `() => boolean`                                    |
-| `whenZen`             | `(timeout?: number) => Promise<ZenKitApi \| null>` |
-| `ZEN_CONNECT_TIMEOUT` | `6000`                                             |
+| Export                | Signature                                          | Notes                                                                                                                            |
+| --------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `getZenKit`           | `() => ZenKitApi \| null`                          | Synchronous                                                                                                                      |
+| `hasZenKit`           | `() => boolean`                                    |                                                                                                                                  |
+| `whenZen`             | `(timeout?: number) => Promise<ZenKitApi \| null>` | Waits as long as installing takes once `window.ZenKitPending` is set. After one call has timed out, later calls resolve at once. |
+| `ZEN_CONNECT_TIMEOUT` | `6000`                                             |                                                                                                                                  |
 
 ### Registration
 
@@ -219,90 +257,50 @@ Every async helper waits for the runtime and degrades when it is absent; see
 | `ZenPanelDef`       | type: a panel in `panels` ([guide](Panels-and-Workspaces#zenpaneldef))                                       |
 | `ZenAppDef`         | type: an app in `apps` ([guide](Apps-and-Routing#zenappdef--appregistration))                                |
 
-### Panels and apps
+Ids in a `ZenPluginDef` follow one rule. What the plugin owns is namespaced by its `id` when given
+short: panels and taskbar widgets become `<id>:<short>`, capabilities `<id>.<short>`. An id that
+already contains the separator is kept as given. Channels, themes and backgrounds are global by
+design and never prefixed: plugins share them on purpose.
 
-| Export                  | Signature                                           |
-| ----------------------- | --------------------------------------------------- |
-| `openPanel`             | `(spec: PanelSpec) => Promise<PanelHandle \| null>` |
-| `registerPanel`         | `(reg: PanelRegistration) => Promise<() => void>`   |
-| `registerZenApp`        | `(reg: AppRegistration) => Promise<() => void>`     |
-| `openApp`               | `(id: string, opts?) => Promise<AppHandle \| null>` |
-| `navigateApp`           | `(path: string, opts?) => Promise<void>`            |
-| `onAppChange`           | `(cb) => Promise<() => void>`                       |
-| `registerTaskbarWidget` | `(widget: TaskbarWidget) => Promise<() => void>`    |
-| `mountVue`              | `(component, props?) => (el, ctx?) => () => void`   |
+### Vue
 
-### Bus and chrome
+| Export        | Signature                                                          |
+| ------------- | ------------------------------------------------------------------ |
+| `mountVue`    | `(component, props?) => (el, ctx?) => () => void`                  |
+| `useJob`      | `(match: (job: Job) => boolean) => DeepReadonly<Ref<Job \| null>>` |
+| `useLightbox` | `() => Lightbox` (`isOpen`, `index`, `open`, `show`, `close`)      |
+| `Lightbox`    | type                                                               |
 
-| Export        | Signature                                 |
-| ------------- | ----------------------------------------- |
-| `onBus`       | `(event, cb) => Promise<() => void>`      |
-| `emitBus`     | `(event, payload?) => Promise<void>`      |
-| `setBranding` | `(b: { logo?; title? }) => Promise<void>` |
+### Fallbacks
 
-### Jobs
-
-| Export     | Signature                                                                |
-| ---------- | ------------------------------------------------------------------------ |
-| `startJob` | `(name, opts?) => Promise<JobHandle>`                                    |
-| `onJob`    | `(cb: (job: Job) => void) => Promise<() => void>`                        |
-| `useJob`   | `(match: (job: Job) => boolean) => DeepReadonly<Ref<Job \| null>>` (Vue) |
-
-### Channels and viewer
-
-| Export           | Signature                                                                          |
-| ---------------- | ---------------------------------------------------------------------------------- |
-| `publishChannel` | `(channel, img: ChannelInput) => Promise<void>`                                    |
-| `declareChannel` | `(channel, opts?) => Promise<void>`                                                |
-| `onChannel`      | `(channel, cb) => Promise<() => void>`                                             |
-| `LAST_CHANNEL`   | `'$last'`                                                                          |
-| `openViewer`     | `(items: ViewerItem[], opts?: ViewerOpenOptions) => Promise<ViewerHandle \| null>` |
-| `useLightbox`    | `() => Lightbox` (Vue: `isOpen`, `index`, `open`, `show`, `close`)                 |
-| `Lightbox`       | type                                                                               |
-
-### Graph
-
-| Export              | Signature                                                         |
-| ------------------- | ----------------------------------------------------------------- |
-| `registerSlotLink`  | `(spec: { on: SlotMatch; spawn: string }) => Promise<() => void>` |
-| `onSlotMiddleClick` | `(match, handler) => Promise<() => void>`                         |
+| Export       | Signature                                                                          | Without ZenKit                              |
+| ------------ | ---------------------------------------------------------------------------------- | ------------------------------------------- |
+| `startJob`   | `(name, opts?) => Promise<JobHandle>`                                              | A handle that does nothing                  |
+| `openViewer` | `(items: ViewerItem[], opts?: ViewerOpenOptions) => Promise<ViewerHandle \| null>` | Opens the item in a new tab, returns `null` |
 
 ### Media and drag and drop ([guide](Channels-and-Media#drag-and-drop))
 
-| Export                                      | Signature                                                      |
-| ------------------------------------------- | -------------------------------------------------------------- |
-| `thumbUrl`                                  | `(ref: { filename; subfolder?; type? }, size = 256) => string` |
-| `mediaKindOf`                               | `(nameOrUrl: string) => 'image' \| 'video' \| 'audio'`         |
-| `setImageDragData`                          | `(e: DragEvent, img, dragImage?) => void`                      |
-| `readImageDragData`                         | `(e: DragEvent) => DroppedImage[]`                             |
-| `hasImageDragData`                          | `(e: DragEvent) => boolean`                                    |
-| `setMediaListDragData`                      | `(e: DragEvent, list: MediaListRef) => void`                   |
-| `readMediaDrop`                             | `(e: DragEvent) => Promise<{ title?; items: DroppedImage[] }>` |
-| `ZEN_IMAGE_MIME`                            | `'application/x-zenkit-image'`                                 |
-| `COMFY_ASSET_MIME`                          | `'application/x-comfy-asset-info'`                             |
-| `ZEN_MEDIA_LIST_MIME`                       | `'application/x-zenkit-media-list'`                            |
-| `ComfyAssetType`                            | type: `'input' \| 'output' \| 'temp'`                          |
-| `DroppedImage`, `MediaListRef`, `MediaList` | types                                                          |
-
-### Widget views
-
-A cross-bundle registry (on `window.__zenkitWidgetViews`) mapping a node widget `type` to a
-renderer, so one plugin can render another pack's widget. Works without the runtime. ZenKit itself
-doesn't call these renderers; the node pack that owns the widget looks one up with `getWidgetView`.
-
-| Export               | Signature                                                                       |
-| -------------------- | ------------------------------------------------------------------------------- |
-| `registerWidgetView` | `(type: string, view: WidgetView) => void`                                      |
-| `getWidgetView`      | `(type: string) => WidgetView \| null`                                          |
-| `WidgetView`         | type: `(container: HTMLElement, ctx: { widget; node }) => (() => void) \| void` |
-| `WidgetViewCtx`      | type: `{ widget; node }`                                                        |
-
-Also settable as `registerZenPlugin({ widgetViews: { [type]: view } })`.
+| Export                                      | Signature                                                                  |
+| ------------------------------------------- | -------------------------------------------------------------------------- |
+| `thumbUrl`                                  | `(ref: { filename; subfolder?; type? }, size = 256) => string`             |
+| `mediaKindOf`                               | `(nameOrUrl: string) => 'image' \| 'video' \| 'audio'` (GIF is an image)   |
+| `setImageDragData`                          | `(e: DragEvent, img, dragImage?) => void`                                  |
+| `readImageDragData`                         | `(e: DragEvent) => DroppedImage[]`                                         |
+| `hasImageDragData`                          | `(e: DragEvent) => boolean`                                                |
+| `setMediaListDragData`                      | `(e: DragEvent, list: MediaListRef) => void`                               |
+| `readMediaListDrop`                         | `(e: DragEvent) => Promise<{ title?; items: DroppedImage[] }>`             |
+| `ZEN_IMAGE_MIME`                            | `'application/x-zenkit-image'`                                             |
+| `COMFY_ASSET_MIME`                          | `'application/x-comfy-asset-info'`                                         |
+| `LAST_CHANNEL`                              | `'$last'`: the channel to subscribe to for the newest image on any channel |
+| `ZEN_MEDIA_LIST_MIME`                       | `'application/x-zenkit-media-list'`                                        |
+| `ComfyAssetType`                            | type: `'input' \| 'output' \| 'temp'`                                      |
+| `DroppedImage`, `MediaListRef`, `MediaList` | types                                                                      |
 
 ### Contract types
 
-Re-exported from `@nynxz/zenkit-types`: `ZenKitApi`, `PanelSpec`, `PanelHandle`, `PanelContext`,
-`PanelApi`, `PanelCommand`, `PanelRegistration`, `PanelStatus`, `PanelEvent`, `DockSide`, `Rect`,
+The `window.ZenKit` contract, types only: `ZenKitApi`, `PanelSpec`, `PanelHandle`, `PanelContext`,
+`PanelApi`, `PanelCommand`, `PanelRegistration`, `PanelStatus`, `PanelEvent`, `DockSide`,
+`DockZoneSide`, `DockState`, `WorkspaceInfo`, `ChromeSettings`, `Branding`, `Rect`,
 `AppRegistration`, `AppRoute`, `AppHandle`, `AppRouter`, `AppLocation`, `RouteContext`, `Job`,
 `JobStatus`, `JobStartOptions`, `JobUpdate`, `JobHandle`, `ChannelImage`, `ChannelInput`,
 `TaskbarWidget`, `ThemePack`, `ThemeSplash`, `ThemeMode`, `ZenStore`, `ZenStorage`,

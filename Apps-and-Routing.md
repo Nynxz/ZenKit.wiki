@@ -90,8 +90,7 @@ An unknown path falls back to the `home` route; if that doesn't match either, th
 | `state`          | Per-app persisted blob (one per app, shared by all its routes). |
 | `setState(blob)` | Save it (`localStorage`, key `zenkit.appstate.v1`).             |
 
-`state` is read when the route renders; unlike `PanelContext.state` it does not update in place
-after `setState`. Keep your own copy while the route is mounted.
+`state` is live, like `PanelContext.state`: reading it after `setState` returns what was just set.
 
 ## `AppRouter`
 
@@ -104,19 +103,27 @@ after `setState`. Keep your own copy while the route is mounted.
 
 ## Global navigation
 
-| `window.ZenKit.apps`                   | Client helper             | Meaning                                                                                 |
-| -------------------------------------- | ------------------------- | --------------------------------------------------------------------------------------- |
-| `register(reg)`                        | `registerZenApp(reg)`     | Register; returns unregister. Prefer `registerZenPlugin({ apps })`.                     |
-| `registered()`                         |                           | All registrations.                                                                      |
-| `open(idOrKey, { path?, query? })`     | `openApp(id, opts)`       | Launch; returns `AppHandle { id, router, close }` (`id` is the routing key).            |
-| `navigate(path, { query?, replace? })` | `navigateApp(path, opts)` | Full path, e.g. `'zendatasets/datasets/item/42?tab=files'`. `''` or `'/'` is the graph. |
-| `close()`                              |                           | Back to the graph.                                                                      |
-| `restore()`                            |                           | Re-enter the app last closed, at its route. `false` if none.                            |
-| `minimized()`                          |                           | The closed-but-remembered `AppLocation`, or `null`.                                     |
-| `current()`                            |                           | Active routing key, or `null` on the graph.                                             |
-| `location()`                           |                           | `{ app, path, params, query }`; `app` is the routing key or `null`.                     |
-| `back()`, `forward()`                  |                           | Global history.                                                                         |
-| `on(cb)`                               | `onAppChange(cb)`         | Every location change. Also on the bus as `app:change`.                                 |
+Navigate through `window.ZenKit.apps`, from `await whenZen()` or `getZenKit()`:
+
+```ts
+import { whenZen } from '@nynxz/zenkit-client'
+
+;(await whenZen())?.apps.navigate('zendatasets/datasets/item/42')
+```
+
+| `window.ZenKit.apps`                   | Meaning                                                                                                                                   |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `register(reg)`                        | Register; a key that exists is replaced. Returns an unregister that removes only this registration. Prefer `registerZenPlugin({ apps })`. |
+| `registered()`                         | All registrations.                                                                                                                        |
+| `open(idOrKey, { path?, query? })`     | Launch; returns `AppHandle { id, router, close }` (`id` is the routing key).                                                              |
+| `navigate(path, { query?, replace? })` | Full path, e.g. `'zendatasets/datasets/item/42?tab=files'`. `''` or `'/'` is the graph.                                                   |
+| `close()`                              | Back to the graph.                                                                                                                        |
+| `restore()`                            | Re-enter the app last closed, at its route. `false` if none.                                                                              |
+| `minimized()`                          | The closed-but-remembered `AppLocation`, or `null`.                                                                                       |
+| `current()`                            | Active routing key, or `null` on the graph.                                                                                               |
+| `location()`                           | `{ app, path, params, query }`; `app` is the routing key or `null`.                                                                       |
+| `back()`, `forward()`                  | Global history.                                                                                                                           |
+| `on(cb)`                               | Every location change. Also on the bus as `app:change`.                                                                                   |
 
 ## Minimize and restore
 
@@ -135,10 +142,7 @@ resolved the moment that app registers. Set `persist: false` to opt an app out.
 
 ## URL hash sync
 
-`window.ZenKit.setAppUrlSync(true)` mirrors the location into `location.hash` as `#zen=<path>`, so
+`window.ZenKit.chrome.set({ appUrlSync: true })` mirrors the location into `location.hash` as `#zen=<path>`, so
 browser back/forward and shared links work. It is off by default and is refused (logged, left
 off) whenever ComfyUI is on the page, because ComfyUI's frontend uses `location.hash` for subgraph
 navigation. In practice it only applies to a standalone ZenKit page.
-
-> Note: the `setAppUrlSync` doc comment in `@nynxz/zenkit-types` says "on by default"; the
-> runtime defaults it off.

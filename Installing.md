@@ -33,13 +33,13 @@ On Windows use `mklink /D` instead of `ln -s`.
 
 ## What you get
 
-| Where                         | What                                                                                                                                                         |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Bottom (or top) of the screen | The **taskbar**: Start button, workspace switcher, open and minimized panels, the active app chip, and widgets (Jobs, Run, Hide panels, Canvas controls).    |
-| Start button                  | The **Start menu** (called the ZenBar in some type comments): every registered panel and app grouped by plugin, pinning, theme picker and light/dark toggle. |
-| ComfyUI top bar               | A tune icon that opens **Zen Settings**. Also `ZenKit: Open Zen Settings` in the command palette.                                                            |
-| ComfyUI logo menu             | **ZenKit Themes**, a theme switcher next to ComfyUI's own.                                                                                                   |
-| ComfyUI Settings → ZenKit     | Canvas background, image, finish and effect settings (see [Backgrounds](Backgrounds)).                                                                    |
+| Where                         | What                                                                                                                                                      |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bottom (or top) of the screen | The **taskbar**: Start button, workspace switcher, open and minimized panels, the active app chip, and widgets (Jobs, Run, Hide panels, Canvas controls). |
+| Start button                  | The **Start menu**: every registered panel and app grouped by plugin, pinning, theme picker and light/dark toggle.                                        |
+| ComfyUI top bar               | A tune icon that opens **Zen Settings**. Also `ZenKit: Open Zen Settings` in the command palette.                                                         |
+| ComfyUI logo menu             | **ZenKit Themes**, a theme switcher next to ComfyUI's own.                                                                                                |
+| ComfyUI Settings → ZenKit     | Canvas background, image, finish and effect settings (see [Backgrounds](Backgrounds)).                                                                 |
 
 Zen Settings has three tabs:
 

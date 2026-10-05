@@ -51,11 +51,12 @@ There is no client wrapper for storage; get the API from `whenZen()`.
 ## Bus
 
 ```ts
-import { emitBus, onBus } from '@nynxz/zenkit-client'
+import { whenZen } from '@nynxz/zenkit-client'
 
-const off = await onBus('myplugin:selected', (payload) => console.log(payload))
-await emitBus('myplugin:selected', { id: 42 })
-off()
+const zen = await whenZen()
+const off = zen?.bus.on('myplugin:selected', (payload) => console.log(payload))
+zen?.bus.emit('myplugin:selected', { id: 42 })
+off?.()
 ```
 
 | `window.ZenKit.bus`     | Meaning                                                                             |
@@ -85,34 +86,40 @@ Prefix your own events with your plugin id (`myplugin:…`).
 
 Theme changes are not on the bus; use `theme.onChange`.
 
-## Chrome setters
+## Chrome settings
 
-Flat setters on `window.ZenKit` for the host's own chrome. The user can change the same things in
-Zen Settings.
+`zen.chrome` holds the host's chrome preferences — the same switches Zen Settings shows. Each one
+persists in this browser (`localStorage`) and applies at once.
 
-> Note: these are the least settled part of the contract and may move under a `chrome.*`
-> namespace later. Only `setBranding` has a client wrapper.
+```ts
+const zen = await whenZen()
+zen?.chrome.set({ taskbarPos: 'top', sidebarAutohide: true }) // the rest stay as they are
+const off = zen?.chrome.onChange((s) => console.log('chrome is now', s))
+```
 
-| Setter                                              | Persisted | Meaning                                                                                                                                                      |
-| --------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `setBranding({ logo?, title? })`                    | no        | White-label the Start button. `logo` is an image URL / data URI or an MDI class; `''` falls back to the default. A user override typed in Zen Settings wins. |
-| `setTaskbarPos('top' \| 'bottom')`                  | yes       | Taskbar edge.                                                                                                                                                |
-| `setAbsorbComfyButtons(on)`                         | yes       | Hide ComfyUI's sidebar-bottom buttons and list them in the Start menu.                                                                                       |
-| `setAbsorbCanvasControls(on)`                       | yes       | Show ComfyUI's canvas controls in the taskbar (the `zenkit:canvas-controls` widget).                                                                         |
-| `setAppUrlSync(on)`                                 | yes       | Mirror app routes into `#zen=…`; refused inside ComfyUI. See [Apps and routing](Apps-and-Routing#url-hash-sync).                                          |
-| `setSidebarAutohide(on)`                            | yes       | Slide ComfyUI's left toolbar away until the edge is hovered.                                                                                                 |
-| `setFloatingSidebar(on)`                            | yes       | Restyle ComfyUI's open sidebar as a floating card.                                                                                                           |
-| `setDebug(verbose)`                                 | no        | Verbose `ZenKit` console logging.                                                                                                                            |
-| `setMinimizedAnchor('left' \| 'center' \| 'right')` | no        | Stored but not read by the current taskbar.                                                                                                                  |
+| `ChromeSettings` field | Meaning                                                                                                                                                                                                        |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `taskbarPos`           | `'top'` or `'bottom'`: the taskbar's edge.                                                                                                                                                                     |
+| `floatingTaskbar`      | The bottom taskbar as an inset card over the canvas. Ignored while the taskbar is on top.                                                                                                                      |
+| `absorbComfyButtons`   | Hide ComfyUI's sidebar-bottom buttons and list them in the Start menu.                                                                                                                                         |
+| `absorbCanvasControls` | Show ComfyUI's canvas controls in the taskbar (the `zenkit:canvas-controls` widget).                                                                                                                           |
+| `appUrlSync`           | Mirror app routes into `#zen=…`. Off by default, and refused (it stays `false`) while ComfyUI's router owns the hash, which it does inside ComfyUI. See [Apps and routing](Apps-and-Routing#url-hash-sync). |
+| `sidebarAutohide`      | Slide ComfyUI's left toolbar away until the edge is hovered.                                                                                                                                                   |
+| `floatingSidebar`      | Restyle ComfyUI's open sidebar as a floating card.                                                                                                                                                             |
+| `debug`                | Verbose `ZenKit` console logging.                                                                                                                                                                              |
+
+`chrome.get()` returns the current settings; `chrome.onChange(cb)` is called after any change,
+from the API or from Zen Settings, and returns an unsubscribe.
 
 ### Branding
 
 ```ts
-import { setBranding } from '@nynxz/zenkit-client'
+import { whenZen } from '@nynxz/zenkit-client'
 
-setBranding({ logo: 'mdi mdi-rocket-launch', title: 'Studio' })
+;(await whenZen())?.branding.set({ logo: 'mdi mdi-rocket-launch', title: 'Studio' })
 ```
 
-Branding resolves field by field: the user's Zen Settings override, then `setBranding`, then
-ComfyUI's own name and logo. `setBranding` isn't saved, so call it on every load (from your
-plugin's `setup`).
+`branding.set` is the distributor's brand for the Start button. `logo` is an image URL / data URI
+or an MDI class; `''` for a field clears it. Branding resolves field by field: the user's Zen
+Settings override, then `branding.set`, then ComfyUI's own name and logo; `branding.get()` returns
+what shows. `branding.set` isn't saved, so call it on every load (from your plugin's `setup`).

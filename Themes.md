@@ -189,6 +189,5 @@ registerZenPlugin({
 Low level: `window.ZenKit.theme.registerPack(pack)`. Here `css` must be CSS text; filename refs are
 only resolved for packs on disk.
 
-> Note: the Start menu's theme picker reads the pack list when the taskbar mounts, which is before
-> plugins register. A pack registered from a plugin can be applied with `theme.setPack(id)`, but may
-> not appear in that picker until the list is re-read. Packs on disk are always listed.
+A registered pack joins the theme pickers (the Start menu's, Zen Settings' and the ComfyUI logo
+menu's) at once, even if they are already open.

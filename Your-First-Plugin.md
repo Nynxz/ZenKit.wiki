@@ -120,11 +120,13 @@ without ZenKit (see [Working without ZenKit](Working-Without-ZenKit)).
 {
   "extends": "@nynxz/zenkit-nodekit/tsconfig.pack.json",
   "compilerOptions": { "paths": { "@/*": ["./src/*"] } },
-  "include": ["src", "node_modules/@nynxz/zenkit-nodekit/comfy.d.ts"]
+  "files": ["./node_modules/@nynxz/zenkit-nodekit/comfy.d.ts"],
+  "include": ["src"]
 }
 ```
 
-`comfy.d.ts` declares the ambient `@comfy/app` and `@comfy/api` modules.
+`comfy.d.ts` declares the ambient `@comfy/app` and `@comfy/api` modules. It goes in `files`, not
+`include`: `include` entries are filtered by `exclude`, which skips `node_modules` by default.
 
 ## `src/Hello.vue`
 
@@ -215,9 +217,12 @@ the Start menu under **My Plugin**, and the console logs `My Plugin → connecte
 | `channels`                                      | Channel names to declare                                                         | [Channels and media](Channels-and-Media)                       |
 | `capabilities`                                  | `Capability[]`                                                                   | [Capabilities](Capabilities)                                   |
 | `slotLinks`                                     | Middle-click a slot to spawn and wire a node                                     | [API reference](API-Reference#graph)                           |
-| `widgetViews`                                   | Cross-bundle node-widget renderers                                               | [API reference](API-Reference#widget-views)                    |
 | `setup(zen, { id, namespace })`                 | Imperative escape hatch; may return a cleanup                                    |                                                                   |
 | `fallback`, `sidebarFallback`, `app`, `timeout` | Behaviour when ZenKit is absent                                                  | [Working without ZenKit](Working-Without-ZenKit)               |
+
+Ids follow one rule: a short panel or taskbar-widget id becomes `<id>:<short>`, a short capability
+id `<id>.<short>`; an id that already has the separator is kept. Channel, theme and background ids
+are global and never prefixed.
 
 It resolves to `{ connected, zen, unregister }`. `unregister()` removes panels, apps, taskbar
 widgets, slot links and capabilities and runs the `setup` cleanup. Themes, backgrounds and

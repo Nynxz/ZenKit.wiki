@@ -2,6 +2,8 @@
 
 Form controls. All use `v-model` unless noted. Part of [`@nynxz/zenkit-ui`](UI-Components).
 
+**Sizes.** Every control (ZenButton, ZenIconButton, ZenInput, ZenNumber, ZenSelect, ZenCombo, ZenToggleGroup, ZenColorPicker) takes the same height from `--zen-control-h` (28px), or `--zen-control-h-sm` (24px) with `size="sm"`, so controls in a row line up. Disabled controls all dim the same way, with a not-allowed cursor.
+
 ## ZenInput
 
 Text, number or password input, or a textarea.
@@ -10,16 +12,17 @@ Text, number or password input, or a textarea.
 <ZenInput v-model="prompt" type="textarea" autosize placeholder="Prompt…" />
 ```
 
-| Prop                 | Type                                             | Default  | Description                                    |
-| -------------------- | ------------------------------------------------ | -------- | ---------------------------------------------- |
-| `modelValue`         | `string \| number`                               | required |                                                |
-| `type`               | `'text' \| 'number' \| 'password' \| 'textarea'` | `'text'` |                                                |
-| `placeholder`        | `string`                                         | —        |                                                |
-| `rows`               | `number`                                         | `4`      | Textarea rows                                  |
-| `min`, `max`, `step` | `number`                                         | —        | For `type="number"`                            |
-| `disabled`           | `boolean`                                        | `false`  |                                                |
-| `sm`                 | `boolean`                                        | `false`  | Compact size                                   |
-| `autosize`           | `boolean`                                        | `false`  | Textarea grows with its content from `rows` up |
+| Prop                 | Type                                             | Default  | Description                                                                                                                            |
+| -------------------- | ------------------------------------------------ | -------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `modelValue`         | `string \| number`                               | required |                                                                                                                                        |
+| `type`               | `'text' \| 'number' \| 'password' \| 'textarea'` | `'text'` |                                                                                                                                        |
+| `placeholder`        | `string`                                         | —        |                                                                                                                                        |
+| `rows`               | `number`                                         | `4`      | Textarea rows                                                                                                                          |
+| `min`, `max`, `step` | `number`                                         | —        | For `type="number"`                                                                                                                    |
+| `disabled`           | `boolean`                                        | `false`  |                                                                                                                                        |
+| `sm`                 | `boolean`                                        | `false`  | Same as `size="sm"`                                                                                                                    |
+| `size`               | `'sm' \| 'md'`                                   | `'md'`   | Control height: `md` 28px, `sm` 24px (`--zen-control-h`, `--zen-control-h-sm`) for a one-line input — the same in every ZenKit control |
+| `autosize`           | `boolean`                                        | `false`  | Textarea grows with its content from `rows` up                                                                                         |
 
 | Event               | Payload            | Description                                               |
 | ------------------- | ------------------ | --------------------------------------------------------- |
@@ -69,14 +72,15 @@ A numeric field: type a value, drag to scrub, arrow keys, and −/+ steppers.
 <ZenNumber v-model="cfg" :min="1" :max="20" :step="0.5" />
 ```
 
-| Prop         | Type      | Default            | Description                       |
-| ------------ | --------- | ------------------ | --------------------------------- |
-| `modelValue` | `number`  | required           |                                   |
-| `min`, `max` | `number`  | —                  | Clamp bounds                      |
-| `step`       | `number`  | `0.05`             |                                   |
-| `precision`  | `number`  | decimals in `step` | Decimals shown and rounded to     |
-| `disabled`   | `boolean` | `false`            |                                   |
-| `bare`       | `boolean` | `false`            | No steppers (type and scrub only) |
+| Prop         | Type           | Default            | Description                                                                                                       |
+| ------------ | -------------- | ------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| `modelValue` | `number`       | required           |                                                                                                                   |
+| `min`, `max` | `number`       | —                  | Clamp bounds                                                                                                      |
+| `step`       | `number`       | `0.05`             |                                                                                                                   |
+| `precision`  | `number`       | decimals in `step` | Decimals shown and rounded to                                                                                     |
+| `disabled`   | `boolean`      | `false`            |                                                                                                                   |
+| `bare`       | `boolean`      | `false`            | No steppers (type and scrub only)                                                                                 |
+| `size`       | `'sm' \| 'md'` | `'md'`             | Control height: `md` 28px, `sm` 24px (`--zen-control-h`, `--zen-control-h-sm`) — the same in every ZenKit control |
 
 | Event               | Payload                        |
 | ------------------- | ------------------------------ |
@@ -166,11 +170,13 @@ A themed dropdown with a teleported menu that flips above when there's no room b
 />
 ```
 
-| Prop          | Type                                                             | Default  | Description                  |
-| ------------- | ---------------------------------------------------------------- | -------- | ---------------------------- |
-| `modelValue`  | `string`                                                         | required |                              |
-| `options`     | `(string \| { value: string; label?: string; icon?: string })[]` | required |                              |
-| `placeholder` | `string`                                                         | —        | Shown when no option matches |
+| Prop          | Type                                                             | Default  | Description                                                                                                       |
+| ------------- | ---------------------------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------- |
+| `modelValue`  | `string`                                                         | required |                                                                                                                   |
+| `options`     | `(string \| { value: string; label?: string; icon?: string })[]` | required |                                                                                                                   |
+| `placeholder` | `string`                                                         | —        | Shown when no option matches                                                                                      |
+| `disabled`    | `boolean`                                                        | `false`  |                                                                                                                   |
+| `size`        | `'sm' \| 'md'`                                                   | `'md'`   | Control height: `md` 28px, `sm` 24px (`--zen-control-h`, `--zen-control-h-sm`) — the same in every ZenKit control |
 
 | Event               | Payload  |
 | ------------------- | -------- |
@@ -193,21 +199,22 @@ rows.
 />
 ```
 
-| Prop          | Type                   | Default                | Description                                                                          |
-| ------------- | ---------------------- | ---------------------- | ------------------------------------------------------------------------------------ |
-| `modelValue`  | `string \| number`     | required               |                                                                                      |
-| `items`       | `ComboItem[]`          | required               | `{ value, label?, keywords?, [k]: unknown }`; `label` and `keywords` feed the filter |
-| `placeholder` | `string`               | `'Select…'`            |                                                                                      |
-| `searchable`  | `boolean`              | `true`                 |                                                                                      |
-| `pinned`      | `(string \| number)[]` | —                      | Floated to the top, with a separator                                                 |
-| `emptyText`   | `string`               | `'No matches'`         |                                                                                      |
-| `disabled`    | `boolean`              | `false`                |                                                                                      |
-| `menuWidth`   | `number`               | trigger width, min 240 | px                                                                                   |
-| `itemHeight`  | `number`               | —                      | Set it to virtualise the list (rows must be this tall)                               |
-| `grid`        | `boolean`              | `false`                | Show options as cards (never virtualised)                                            |
-| `gridMin`     | `number`               | `92`                   | Card minimum width in px                                                             |
-| `sorted`      | `boolean`              | `true`                 | Sort by label, pinned first                                                          |
-| `pickGuard`   | `(value) => boolean`   | —                      | Return `true` to swallow a pick and keep the menu open                               |
+| Prop          | Type                   | Default                | Description                                                                                                       |
+| ------------- | ---------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `modelValue`  | `string \| number`     | required               |                                                                                                                   |
+| `items`       | `ComboItem[]`          | required               | `{ value, label?, keywords?, [k]: unknown }`; `label` and `keywords` feed the filter                              |
+| `placeholder` | `string`               | `'Select…'`            |                                                                                                                   |
+| `searchable`  | `boolean`              | `true`                 |                                                                                                                   |
+| `pinned`      | `(string \| number)[]` | —                      | Floated to the top, with a separator                                                                              |
+| `emptyText`   | `string`               | `'No matches'`         |                                                                                                                   |
+| `disabled`    | `boolean`              | `false`                |                                                                                                                   |
+| `size`        | `'sm' \| 'md'`         | `'md'`                 | Control height: `md` 28px, `sm` 24px (`--zen-control-h`, `--zen-control-h-sm`) — the same in every ZenKit control |
+| `menuWidth`   | `number`               | trigger width, min 240 | px                                                                                                                |
+| `itemHeight`  | `number`               | —                      | Set it to virtualise the list (rows must be this tall)                                                            |
+| `grid`        | `boolean`              | `false`                | Show options as cards (never virtualised)                                                                         |
+| `gridMin`     | `number`               | `92`                   | Card minimum width in px                                                                                          |
+| `sorted`      | `boolean`              | `true`                 | Sort by label, pinned first                                                                                       |
+| `pickGuard`   | `(value) => boolean`   | —                      | Return `true` to swallow a pick and keep the menu open                                                            |
 
 | Event               | Payload            | Description                                                                    |
 | ------------------- | ------------------ | ------------------------------------------------------------------------------ |
@@ -289,11 +296,13 @@ A segmented single-select.
 />
 ```
 
-| Prop         | Type                                                                 | Default  | Description                                          |
-| ------------ | -------------------------------------------------------------------- | -------- | ---------------------------------------------------- |
-| `modelValue` | `string`                                                             | required |                                                      |
-| `options`    | `{ value: string; label?: string; icon?: string; title?: string }[]` | required |                                                      |
-| `collapse`   | `boolean`                                                            | —        | Icon-only; the selected option slides its label open |
+| Prop         | Type                                                                 | Default  | Description                                                                                                       |
+| ------------ | -------------------------------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------- |
+| `modelValue` | `string`                                                             | required |                                                                                                                   |
+| `options`    | `{ value: string; label?: string; icon?: string; title?: string }[]` | required |                                                                                                                   |
+| `collapse`   | `boolean`                                                            | —        | Icon-only; the selected option slides its label open                                                              |
+| `disabled`   | `boolean`                                                            | `false`  |                                                                                                                   |
+| `size`       | `'sm' \| 'md'`                                                       | `'md'`   | Control height: `md` 28px, `sm` 24px (`--zen-control-h`, `--zen-control-h-sm`) — the same in every ZenKit control |
 
 Event: `update:modelValue` (`string`).
 

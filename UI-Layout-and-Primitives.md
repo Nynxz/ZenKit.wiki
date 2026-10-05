@@ -71,6 +71,8 @@ A caption beside (or above) a control, with optional hint text.
 
 Slots: default (the control).
 
+The hint sits on its own line under the label and control.
+
 ## ZenSection
 
 > New in the working tree; unreleased, not yet on npm.
@@ -223,13 +225,14 @@ A themed text button.
 <ZenButton variant="primary" icon="mdi mdi-play" @click="run">Run</ZenButton>
 ```
 
-| Prop       | Type                                            | Default     | Description                |
-| ---------- | ----------------------------------------------- | ----------- | -------------------------- |
-| `variant`  | `'default' \| 'primary' \| 'ghost' \| 'danger'` | `'default'` |                            |
-| `icon`     | `string`                                        | —           | Full MDI class             |
-| `block`    | `boolean`                                       | `false`     | Full width                 |
-| `sm`       | `boolean`                                       | `false`     | Smaller padding, 11px text |
-| `disabled` | `boolean`                                       | `false`     |                            |
+| Prop       | Type                                            | Default     | Description                                                                                                       |
+| ---------- | ----------------------------------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------- |
+| `variant`  | `'default' \| 'primary' \| 'ghost' \| 'danger'` | `'default'` |                                                                                                                   |
+| `icon`     | `string`                                        | —           | Full MDI class                                                                                                    |
+| `block`    | `boolean`                                       | `false`     | Full width                                                                                                        |
+| `sm`       | `boolean`                                       | `false`     | Same as `size="sm"`                                                                                               |
+| `size`     | `'sm' \| 'md'`                                  | `'md'`      | Control height: `md` 28px, `sm` 24px (`--zen-control-h`, `--zen-control-h-sm`) — the same in every ZenKit control |
+| `disabled` | `boolean`                                       | `false`     |                                                                                                                   |
 
 Slots: default (label). Events: native `click` falls through.
 
@@ -241,12 +244,13 @@ A compact 26×26 icon-only button.
 <ZenIconButton icon="mdi mdi-close" title="Close" @click="close" />
 ```
 
-| Prop       | Type      | Default  | Description                   |
-| ---------- | --------- | -------- | ----------------------------- |
-| `icon`     | `string`  | required | Full MDI class                |
-| `danger`   | `boolean` | `false`  | Red on hover                  |
-| `active`   | `boolean` | `false`  | Accent colour (toggled state) |
-| `disabled` | `boolean` | `false`  |                               |
+| Prop       | Type           | Default  | Description                                                                                                    |
+| ---------- | -------------- | -------- | -------------------------------------------------------------------------------------------------------------- |
+| `icon`     | `string`       | required | Full MDI class                                                                                                 |
+| `danger`   | `boolean`      | `false`  | Red on hover                                                                                                   |
+| `active`   | `boolean`      | `false`  | Accent colour (toggled state)                                                                                  |
+| `disabled` | `boolean`      | `false`  |                                                                                                                |
+| `size`     | `'sm' \| 'md'` | `'md'`   | Square size: `md` 28px, `sm` 24px (`--zen-control-h`, `--zen-control-h-sm`) — the same in every ZenKit control |
 
 Events: native `click`. Always pass a `title` attribute: it is the tooltip and the button's only
 text.

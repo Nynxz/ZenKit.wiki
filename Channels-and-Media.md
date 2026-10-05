@@ -14,17 +14,21 @@ Four pieces for moving images, video and audio between plugins:
 ### Minimal example
 
 ```ts
-import { onChannel, publishChannel, LAST_CHANNEL } from '@nynxz/zenkit-client'
+import { LAST_CHANNEL, whenZen } from '@nynxz/zenkit-client'
+
+const zen = await whenZen() // null without ZenKit
 
 // A view
-const stop = await onChannel('preview', (img) => (imgEl.src = img.url))
+const stop = zen?.channels.subscribe('preview', (img) => (imgEl.src = img.url))
 
 // A producer
-await publishChannel('preview', { filename: 'ComfyUI_00012_.png', type: 'output' })
+zen?.channels.publish('preview', { filename: 'ComfyUI_00012_.png', type: 'output' })
 
 // Anything published anywhere
-await onChannel(LAST_CHANNEL, (img) => console.log(img.channel, img.url))
+zen?.channels.subscribe(LAST_CHANNEL, (img) => console.log(img.channel, img.url))
 ```
+
+Channel names are global, never prefixed with your plugin id: a channel is how plugins share media.
 
 Declare channels up front so views can list them before anything is published:
 
@@ -38,26 +42,26 @@ registerZenPlugin({
 
 ### API
 
-| `window.ZenKit.channels`    | Client helper    | Meaning                                                                                                                                         |
-| --------------------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `publish(name, input)`      | `publishChannel` | Set the channel's latest item. `''` means `'default'`.                                                                                          |
-| `declare(name, { label? })` | `declareChannel` | List a channel before it has content.                                                                                                           |
-| `subscribe(name, cb)`       | `onChannel`      | Called on each publish. `'$last'` (`LAST_CHANNEL`) = every channel. Returns unsubscribe. Does not replay the current item; call `get` for that. |
-| `get(name)`                 |                  | Latest `ChannelImage` or `null`. `'$last'` works.                                                                                               |
-| `last()`                    |                  | Most recent item on any channel.                                                                                                                |
-| `list()`                    |                  | Declared and published channel names.                                                                                                           |
+| `window.ZenKit.channels`    | Meaning                                                                                                                                         |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `publish(name, input)`      | Set the channel's latest item. `''` means `'default'`.                                                                                          |
+| `declare(name, { label? })` | List a channel before it has content.                                                                                                           |
+| `subscribe(name, cb)`       | Called on each publish. `'$last'` (`LAST_CHANNEL`) = every channel. Returns unsubscribe. Does not replay the current item; call `get` for that. |
+| `get(name)`                 | Latest `ChannelImage` or `null`. `'$last'` works.                                                                                               |
+| `last()`                    | Most recent item on any channel.                                                                                                                |
+| `list()`                    | Declared and published channel names.                                                                                                           |
 
 `ChannelInput` (what you publish): either `url`, or `filename` + `subfolder?` + `type?`
-(`input` / `output` / `temp`, default `temp`) which ZenKit turns into a `/view` URL. Optional
-`label`, `kind` (`'image' | 'video' | 'audio'`, absent means image), `width`, `height`.
+(`input` / `output` / `temp`, default `temp`) which ZenKit turns into a `/view` URL (through
+ComfyUI's API base, like `media` URLs). Optional `ref` (its media ref, when you know it), `label`,
+`kind` (`'image' | 'video' | 'audio'`, absent means image), `width`, `height`.
 
-`ChannelImage` (what subscribers get) adds `channel` and `ts`, and always has `url`.
+`ChannelImage` (what subscribers get) adds `channel` and `ts`, and always has `url`. Its `ref` is
+the one you gave, else derived: `output/sub/name.png` for a ComfyUI file, else the `url` itself
+(a URL is a valid ref). So a subscriber can hand it straight to a capability.
 
 Bus mirror: `channel` and `channel:<name>` with the `ChannelImage`; `channels:change` with the name
 when a new channel appears.
-
-> Note: `ChannelImage` has a `ref` field, but `publish` never fills it and `ChannelInput` has no
-> `ref`. Derive one with `media.fromComfyFile` if a subscriber needs it.
 
 ### From Python
 
@@ -143,7 +147,7 @@ Helpers in `@nynxz/zenkit-client`; they don't need the runtime.
 
 ```ts
 async function onDrop(e: DragEvent) {
-  const { title, items } = await readMediaDrop(e) // call synchronously from the handler
+  const { title, items } = await readMediaListDrop(e) // call synchronously from the handler
   if (!items.length) return // not ours: let ComfyUI handle it
   e.preventDefault() // stop ComfyUI also importing it into the graph
   for (const it of items) show(it.url, it.kind)
@@ -154,18 +158,15 @@ async function onDrop(e: DragEvent) {
 | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `setImageDragData(e, img, dragImage?)`                      | Start a drag of one item. `img`: `{ url, filename?, subfolder?, type?, hasWorkflow?, ref? }`. With `filename` + `type` it also sets ComfyUI's asset MIME, so dropping on a loader node reuses the server file instead of uploading a copy. |
 | `readImageDragData(e)`                                      | `DroppedImage[]` from ZenKit's payload, ComfyUI's asset drag, a URL, or desktop files. `[]` when there is nothing usable.                                                                                                                  |
-| `readMediaDrop(e)`                                          | Async. Same, but expands a dragged media list. Returns `{ title?, items }`.                                                                                                                                                                |
+| `readMediaListDrop(e)`                                      | Async. Same, but expands a dragged media list. Returns `{ title?, items }`.                                                                                                                                                                |
 | `setMediaListDragData(e, { url, title?, count? })`          | Drag a whole collection. `url` must return a `MediaList` (`{ title?, items: [{ url, filename?, kind?, label? }] }`) as JSON. Set a single image too, for targets that take one.                                                            |
 | `hasImageDragData(e)`                                       | For `dragover`, where data can't be read yet. Checks the types only.                                                                                                                                                                       |
-| `mediaKindOf(nameOrUrl)`                                    | `'image' \| 'video' \| 'audio'` from extension or `data:` type.                                                                                                                                                                            |
+| `mediaKindOf(nameOrUrl)`                                    | `'image' \| 'video' \| 'audio'` from extension or `data:` type. GIF is an image.                                                                                                                                                           |
 | `thumbUrl({ filename, subfolder?, type? }, size = 256)`     | ComfyUI-ZenKit's cached thumbnail (`/zenkit/thumb`, JPEG, video first frame).                                                                                                                                                              |
 | `ZEN_IMAGE_MIME`, `COMFY_ASSET_MIME`, `ZEN_MEDIA_LIST_MIME` | The MIME types.                                                                                                                                                                                                                            |
 
 `DroppedImage` is `{ url, ref?, filename?, kind?, objectUrl? }`. When `objectUrl` is true the url
 was created from a desktop file: call `URL.revokeObjectURL(url)` when done.
-
-> Note: `mediaKindOf` (client) treats `.gif` as an image, while the runtime's media refs treat it
-> as video.
 
 ## Viewer
 
@@ -199,12 +200,9 @@ lightbox.open(items, { index: 3 })
 | `label`, `meta`    | Title and small caption.                      |
 | `onWorkflow`       | Shows a "Load workflow" button that calls it. |
 
-| `window.ZenKit.viewer`                        | Meaning                                                                                       |
-| --------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `open(items, { index?, onIndex?, onClose? })` | Opens, replacing any open viewer (whose `onClose` fires). Returns `{ close(), setIndex(i) }`. |
-| `close()`                                     | Close the current viewer.                                                                     |
+| `window.ZenKit.viewer`                        | Meaning                                                                                                                                                                           |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `open(items, { index?, onIndex?, onClose? })` | Opens, replacing any open viewer (whose `onClose` fires). Returns `{ close(), setIndex(i) }`, which act on this viewer only: once another `open` has replaced it they do nothing. |
+| `close()`                                     | Close the current viewer.                                                                                                                                                         |
 
 Without ZenKit, `openViewer` opens the selected item in a new tab and resolves `null`.
-
-> Note: a `ViewerHandle` isn't tied to its own viewer: `close()` on an old handle closes whichever
-> viewer is open now.

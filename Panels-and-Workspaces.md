@@ -27,15 +27,14 @@ const { zen } = await registerZenPlugin({
 })
 
 // Open one from code (e.g. a button elsewhere in your plugin):
-zen?.panels
-  .registered()
-  .find((r) => r.id === 'notes:pad')
-  ?.open()
+zen?.panels.open('notes:pad')
 ```
 
-> Note: there is no `panels.open(registrationId)`. Open a registered panel through its
-> registration's `open()` as above (it applies the def's size, icon and instance numbering).
-> `panels.open(spec)` / `openPanel(spec)` open an ad-hoc panel from a full `PanelSpec`.
+`panels.open(id)` opens the registered panel with that id through its registration (so the def's
+size, icon and instance numbering apply): a new instance for a `multi` panel, or the singleton,
+revealed if it is already open. An id that isn't registered but is open (an ad-hoc panel, or an
+instance id like `notes:pad#2`) is revealed. It returns `null` when there is neither.
+`panels.open(spec)` opens an ad-hoc panel from a full `PanelSpec`.
 
 `render(container, ctx)` fills the panel body and may return a cleanup, run when the panel
 closes or its body remounts (docking, pinning and popping out all remount it).
@@ -45,28 +44,28 @@ closes or its body remounts (docking, pinning and popping out all remount it).
 What goes in `registerZenPlugin({ panels })`. It is a `PanelSpec` minus `instanceOf`, plus Start
 menu flags.
 
-| Field                   | Type                                    | Default                                | Meaning                                                                             |
-| ----------------------- | --------------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------- |
-| `id`                    | `string`                                | required                               | Short ids get the plugin prefix (`pad` → `notes:pad`); ids containing `:` are kept. |
-| `title`                 | `string`                                | required                               | Header and taskbar text.                                                            |
-| `icon`                  | `string`                                | `mdi mdi-application-outline`          | MDI class or image URL / data URI.                                                  |
-| `render`                | `(el, ctx?) => void \| (() => void)`    | required                               | Fill the body; return cleanup.                                                      |
-| `width`, `height`       | `number`                                | `900`, `620`                           | First-open size.                                                                    |
-| `minWidth`, `minHeight` | `number`                                | `360`, `280` (`0` for `frame: 'none'`) | Resize floor.                                                                       |
-| `dock`                  | `'left' \| 'right' \| 'bottom' \| null` | `null`                                 | Open docked.                                                                        |
-| `persist`               | `boolean`                               | `true`                                 | Save geometry and `ctx` state, restore next session.                                |
-| `frame`                 | `'default' \| 'none'`                   | `'default'`                            | `'none'` = no chrome; see below.                                                    |
-| `multi`                 | `boolean`                               | `false`                                | Allow several live instances.                                                       |
-| `spawnOnly`             | `boolean`                               | `false`                                | Hide from the Start menu; open from code only.                                      |
-| `sidebarIcon`           | `string`                                | `icon`                                 | Icon for the no-ZenKit sidebar fallback.                                            |
-| `open`                  | `(zen, instanceId?) => PanelHandle`     |                                        | Fully custom open. Must return the handle.                                          |
+| Field                   | Type                                 | Default                                | Meaning                                                                             |
+| ----------------------- | ------------------------------------ | -------------------------------------- | ----------------------------------------------------------------------------------- |
+| `id`                    | `string`                             | required                               | Short ids get the plugin prefix (`pad` → `notes:pad`); ids containing `:` are kept. |
+| `title`                 | `string`                             | required                               | Header and taskbar text.                                                            |
+| `icon`                  | `string`                             | `mdi mdi-application-outline`          | MDI class or image URL / data URI.                                                  |
+| `render`                | `(el, ctx?) => void \| (() => void)` | required                               | Fill the body; return cleanup.                                                      |
+| `width`, `height`       | `number`                             | `900`, `620`                           | First-open size.                                                                    |
+| `minWidth`, `minHeight` | `number`                             | `360`, `280` (`0` for `frame: 'none'`) | Resize floor.                                                                       |
+| `dock`                  | `DockSide`                           | `null`                                 | Open docked; see [Docking](#docking).                                               |
+| `persist`               | `boolean`                            | `true`                                 | Save geometry and `ctx` state, restore next session.                                |
+| `frame`                 | `'default' \| 'none'`                | `'default'`                            | `'none'` = no chrome; see below.                                                    |
+| `multi`                 | `boolean`                            | `false`                                | Allow several live instances.                                                       |
+| `spawnOnly`             | `boolean`                            | `false`                                | Hide from the Start menu; open from code only.                                      |
+| `sidebarIcon`           | `string`                             | `icon`                                 | Icon for the no-ZenKit sidebar fallback.                                            |
+| `open`                  | `(zen, instanceId?) => PanelHandle`  |                                        | Fully custom open. Must return the handle.                                          |
 
 ## Opening ad-hoc panels
 
 ```ts
-import { openPanel } from '@nynxz/zenkit-client'
+import { whenZen } from '@nynxz/zenkit-client'
 
-const handle = await openPanel({
+const handle = (await whenZen())?.panels.open({
   id: 'notes:scratch',
   title: 'Scratch',
   persist: false,
@@ -76,7 +75,7 @@ const handle = await openPanel({
 })
 ```
 
-`window.ZenKit.panels.open(spec)` is the synchronous equivalent. `PanelSpec` has the same fields
+`handle` is `undefined` when ZenKit isn't installed. `PanelSpec` has the same fields
 as the table above except `multi` / `spawnOnly` / `sidebarIcon` / `open`, plus:
 
 | Field        | Meaning                                                                                             |
@@ -91,12 +90,17 @@ unfolds, brings it to the front, switches to its dock tab or its workspace) and 
 
 | Call                           | Returns                                            |
 | ------------------------------ | -------------------------------------------------- |
+| `zen.panels.open(id \| spec)`  | `PanelHandle` (`null` for an unknown id)           |
+| `zen.panels.close(id, opts?)`  | Close; `{ keep: true }` as on the handle           |
 | `zen.panels.list()`            | Ids of every open panel                            |
 | `zen.panels.instances(typeId)` | `{ id, title }[]` open instances of a registration |
 | `zen.panels.get(id)`           | `PanelHandle \| null`                              |
 | `zen.panels.registered()`      | All `PanelRegistration`s                           |
 
 Instance ids look like `notes:pad#1`, `notes:pad#2`. A singleton's id is its registration id.
+
+Every panel's root element carries `data-zen-panel-id="<id>"` (also inside ComfyUI's sidebar when
+it is pinned there), for tests, theme CSS and anything that needs to find it in the DOM.
 
 ## `PanelContext`
 
@@ -135,26 +139,26 @@ agent; see [Capabilities](Capabilities).
 
 ## `PanelHandle`
 
-| Member                                        | Meaning                                                                                                                               |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`                                          | Panel id.                                                                                                                             |
-| `close({ keep? })`                            | Close. Without `keep`, its geometry, tile and state are forgotten. `keep: true` remembers them so reopening the same id puts it back. |
-| `minimize()`, `restore()`                     | To and from the taskbar.                                                                                                              |
-| `fold()`                                      | Toggle collapsed-to-header (floating panels only).                                                                                    |
-| `maximize()`                                  | Toggle filling the screen (not for docked panels).                                                                                    |
-| `focus()`                                     | Bring to front.                                                                                                                       |
-| `setTitle(t)`                                 | Rename; persisted.                                                                                                                    |
-| `setIcon(i)`                                  | Swap the icon; not persisted.                                                                                                         |
-| `dock(side)`                                  | `'right'`, `'bottom'`, `'left'` or `null` (float). See [Docking](#docking).                                                           |
-| `setSize({ w?, h?, x?, y? }, persist = true)` | Move/resize; clamped to the screen and min size.                                                                                      |
-| `getRect()`                                   | `{ x, y, w, h }` or `null` when closed.                                                                                               |
-| `describe()`                                  | The exposed summary, or `null`.                                                                                                       |
-| `commands()`                                  | `{ name, description? }[]` of exposed commands.                                                                                       |
-| `run(command, args?)`                         | Run an exposed command. Rejects if the panel isn't mounted or lacks it.                                                               |
-| `on(event, cb)`                               | `'close' \| 'minimize' \| 'restore' \| 'fold' \| 'focus'`. Returns unsubscribe.                                                       |
+| Member                                        | Meaning                                                                                                                                           |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                                          | Panel id.                                                                                                                                         |
+| `close({ keep? })`                            | Close. Without `keep`, its geometry, tile and state are forgotten. `keep: true` remembers them so reopening the same id puts it back.             |
+| `minimize()`, `restore()`                     | To and from the taskbar.                                                                                                                          |
+| `fold()`                                      | Toggle collapsed-to-header (floating panels only).                                                                                                |
+| `maximize()`                                  | Toggle filling the screen (not for docked panels).                                                                                                |
+| `focus()`                                     | Bring into view wherever it lives: un-minimize, raise a float, make a docked one its dock's active tab, show its sidebar tab or its workspace.    |
+| `setTitle(t)`                                 | Rename; persisted.                                                                                                                                |
+| `setIcon(i)`                                  | Swap the icon; not persisted.                                                                                                                     |
+| `dock(side)`                                  | `'right'`, `'bottom'`, `'left'`, `'sidebar'` or `null` (float). See [Docking](#docking).                                                          |
+| `setSize({ w?, h?, x?, y? }, persist = true)` | Move/resize; clamped to the screen and min size. A docked panel resizes its dock instead (`w` for a side dock, `h` for the bottom).               |
+| `getRect()`                                   | Where it renders, measured (right for floating, docked, tiled and sidebar-pinned panels). Off screen, the rect it would take. `null` when closed. |
+| `describe()`                                  | The exposed summary, or `null`.                                                                                                                   |
+| `commands()`                                  | `{ name, description? }[]` of exposed commands.                                                                                                   |
+| `run(command, args?)`                         | Run an exposed command. Rejects if the panel isn't mounted or lacks it.                                                                           |
+| `on(event, cb)`                               | `'open' \| 'close' \| 'minimize' \| 'restore' \| 'fold' \| 'maximize' \| 'focus'`. Returns unsubscribe.                                           |
 
-The same events go out on the bus as `panel:<event>` with `{ id }`, plus `panel:open`,
-`panel:maximize`, `panel:reveal` and `panel:pinned`. See [Storage and bus](Storage-and-Bus).
+The same events go out on the bus as `panel:<event>` with `{ id }`, plus `panel:reveal` and
+`panel:pinned`. See [Storage and bus](Storage-and-Bus).
 
 ## `frame: 'none'`
 
@@ -164,7 +168,7 @@ nearest screen corner as it grows, and is click-through. Only your elements that
 cursor and drags the panel. Bare panels never snap or dock.
 
 ```ts
-openPanel({
+getZenKit()?.panels.open({
   id: 'mascot:buddy',
   title: 'Buddy',
   frame: 'none',
@@ -184,20 +188,49 @@ is reopened through the registration's `open()`. User-closing a panel forgets it
 
 ## Docking
 
-| Side                  | What happens                                                                                         |
-| --------------------- | ---------------------------------------------------------------------------------------------------- |
-| `'right'`, `'bottom'` | Joins that dock as a tab. Each dock has a tab rail, one visible tab, and can collapse to the rail.   |
-| `'left'`              | Pins into ComfyUI's own sidebar as a tab. Falls back to `'right'` when that sidebar isn't available. |
-| `null`                | Floats again at its last free position.                                                              |
+| `DockSide`            | What happens                                                                                                            |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `'right'`, `'bottom'` | Joins that ZenKit dock as a tab. Each dock shows one tab at a time and can collapse.                                    |
+| `'sidebar'`           | Pins into ComfyUI's own sidebar, one rail tab per panel. Without that sidebar it falls back to ZenKit's left dock.      |
+| `'left'`              | The left edge: ComfyUI's sidebar when the frontend has one (the same as `'sidebar'`), otherwise ZenKit's own left dock. |
+| `null`                | Floats again at its last free position (a centred default if it never floated).                                         |
 
 Users dock from the panel menu (⋯ or right-click the header → Dock) or by dragging a panel to a
 screen edge; Escape cancels a drag. Dragging to the sides and corners away from the docks snaps to
 halves and quarters.
 
+A side dock titles its panels on its tab rail. The bottom dock has no rail (its tabs are icons in
+the taskbar), so a panel docked there keeps a title bar with float, collapse and close buttons;
+drag the bar to pull it out.
+
+### Getting out of ComfyUI's sidebar
+
+A panel pinned into the sidebar shows its title bar at the top of the sidebar tab, with a
+**Pop out** button (the dock-window icon) on the right. It unpins the panel, closes the sidebar
+tab and floats the panel at its last free position, keeping its state. This works on every
+frontend; dragging the bar (or the rail icon) out of the sidebar works too where the frontend lets
+a drag start there. From code, `handle.dock(null)` does the same. Pinning it again later re-uses
+the tab's toggle command, so the frontend doesn't warn about a duplicate.
+
+### `zen.docks`
+
+| Call                                              | Meaning                                                                                                                       |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `docks.get(side)`                                 | `{ members, active, size, collapsed }` for `'left'`, `'right'` or `'bottom'`: tab ids in order, the shown tab, requested px.  |
+| `docks.set(side, { active?, size?, collapsed? })` | Show a tab (it must be docked on that side), resize (width for a side, height for the bottom; layout clamps it), or collapse. |
+
+```ts
+const zen = await whenZen()
+const notes = zen?.panels.open('notes:pad')
+notes?.dock('right')
+zen?.docks.set('right', { size: 420 })
+notes?.focus() // its tab shows, the dock expands
+```
+
 ## Workspaces
 
-A workspace is a named surface that covers the graph and tiles panels side by side. They are a
-user feature: there is no public API for them yet.
+A workspace is a named surface that covers the graph and tiles panels side by side. At most one is
+on screen; none means the graph itself.
 
 | Action                | How                                                                                                                                                                                     |
 | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -215,6 +248,19 @@ Behaviour worth knowing as a plugin author:
   again.
 - Removing a workspace floats its panels rather than closing them.
 - While a workspace covers it, the graph and canvas background stop rendering.
+
+### `zen.workspaces`
+
+| Call                   | Meaning                                                                                     |
+| ---------------------- | ------------------------------------------------------------------------------------------- |
+| `list()`               | `{ id, name }[]` in switcher order.                                                         |
+| `current()`            | The workspace on screen, or `null` for the graph.                                           |
+| `create(name?)`        | Add one (named "Workspace <n>" by default); returns its id. It isn't shown.                 |
+| `activate(id \| null)` | Show it, or the graph with `null`. Unknown ids are ignored.                                 |
+| `rename(id, name)`     | Rename.                                                                                     |
+| `remove(id)`           | Remove; its panels float. The last workspace can't be removed.                              |
+| `tile(panelId)`        | Tile an open panel into the current workspace (or the last one shown) and show it.          |
+| `onChange(cb)`         | `cb(current)` when workspaces are added, removed, renamed or switched. Returns unsubscribe. |
 
 ## Pop-out windows
 
@@ -238,7 +284,7 @@ registerZenPlugin({
   plugin: 'My Plugin',
   taskbarWidgets: [
     {
-      id: 'myplugin:status',
+      id: 'status', // becomes 'myplugin:status'
       label: 'My status',
       icon: 'mdi mdi-circle',
       order: 50,
@@ -248,17 +294,18 @@ registerZenPlugin({
 })
 ```
 
-| Field        | Meaning                                                                                                          |
-| ------------ | ---------------------------------------------------------------------------------------------------------------- |
-| `id`         | Unique. Not auto-prefixed: include your plugin id yourself. Re-registering an id replaces it.                    |
-| `label`      | Name in Zen Settings.                                                                                            |
-| `icon`       | Icon in Zen Settings.                                                                                            |
-| `order`      | Position hint, lower is further left. Used only when the widget is first seen; the user's order wins after that. |
-| `defaultOn`  | Shown by default (default `true`).                                                                               |
-| `render(el)` | Fill the slot; return cleanup.                                                                                   |
+| Field        | Meaning                                                                                                                                    |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`         | Unique. A short id gets your plugin prefix (`status` → `myplugin:status`); an id containing `:` is kept. Re-registering an id replaces it. |
+| `label`      | Name in Zen Settings.                                                                                                                      |
+| `icon`       | Icon in Zen Settings.                                                                                                                      |
+| `order`      | Position hint, lower is further left. Used only when the widget is first seen; the user's order wins after that.                           |
+| `defaultOn`  | Shown by default (default `true`).                                                                                                         |
+| `render(el)` | Fill the slot; return cleanup.                                                                                                             |
 
-Low level: `window.ZenKit.taskbar.register(widget)` or `registerTaskbarWidget(widget)`, both
-returning an unregister function. Built-ins: `zenkit:run` (80), `zenkit:jobs` (90),
+Low level: `window.ZenKit.taskbar.register(widget)` returns an unregister function; it takes the
+id as given, with no prefix. Built-ins: `zenkit:run` (80), `zenkit:jobs` (90),
 `zenkit:hide-panels` (100), `zenkit:canvas-controls` (110).
 
-> Note: panel and capability ids get your plugin prefix automatically; taskbar widget ids don't.
+Through `registerZenPlugin`, panel, taskbar-widget and capability ids get your plugin prefix
+automatically; channel, theme and background ids never do (they are shared on purpose).

@@ -38,8 +38,9 @@ zen?.background.set('myplugin-pulse')
 
 ## What users control
 
-ComfyUI Settings → **ZenKit → Canvas**. These are native ComfyUI settings, persisted by ComfyUI
-and re-applied on every load.
+ComfyUI Settings → **ZenKit → Canvas**. These are native ComfyUI settings that mirror ZenKit's
+own background state: an edit there applies here, and a change made through the API is written
+back there.
 
 | Setting                                    | Default          | Maps to                    |
 | ------------------------------------------ | ---------------- | -------------------------- |
@@ -51,10 +52,12 @@ and re-applied on every load.
 | Effect strength                            | 60               | `effects.setIntensity`     |
 | Cursor follow, Follow speed, Blob flow     |                  | grid cursor behaviour      |
 
-> Note: the API calls below change the live state only; they are not saved, and the user's
-> settings win on the next load. The settings dropdowns are built when ComfyUI-ZenKit loads, so a
-> background or effect registered later by a plugin can be activated from code but may not be
-> listed there.
+ZenKit saves the background state itself (`localStorage`, `zenkit.bg.v2`), so a `set`, `setImage`,
+`setFinish` or `effects.set` from any plugin survives a reload, and the values ComfyUI replays on
+load don't overwrite it. (On the first load after upgrading, before ZenKit has saved anything, the
+stored settings seed it once.) The Background and Overlay effect dropdowns list the live
+registries, so a background or effect a plugin registers at any point shows up there. A saved
+choice whose plugin registers late is kept, and switches on when it registers.
 
 ## Built-ins
 
@@ -69,13 +72,13 @@ and re-applied on every load.
 | `window.ZenKit.background`                         | Meaning                                                                                 |
 | -------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | `register(bg)`                                     | Add a `ZenBackground`. Re-registering an id replaces it.                                |
-| `set(id)`                                          | Activate by id; `null` or `'none'` turns it off.                                        |
+| `set(id)`                                          | Activate a registered background by id; `null` or `'none'` turns it off. Persisted.     |
 | `current()`                                        | Active id or `null`.                                                                    |
 | `list()`                                           | `{ id, label }[]`                                                                       |
 | `setImage({ url?, fit?, opacity? })`               | Configure the `image` background. Only the keys you pass change. Does not switch to it. |
 | `setFinish({ dim?, blur?, saturate?, vignette? })` | Merge into the finish.                                                                  |
 | `effects.register(fx)`                             | Add a `ZenBackgroundEffect`.                                                            |
-| `effects.set(ids)`                                 | Enable exactly these effects. Unknown ids are ignored.                                  |
+| `effects.set(ids)`                                 | Enable exactly these effects. An id not registered yet switches on when it registers.   |
 | `effects.active()`                                 | Enabled ids.                                                                            |
 | `effects.list()`                                   | `{ id, label }[]`                                                                       |
 | `effects.setIntensity(pct)`                        | 0–100, applied as layer opacity to every effect.                                        |
