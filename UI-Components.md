@@ -112,53 +112,54 @@ scroll containers.
 "On npm" says whether `@nynxz/zenkit-ui@0.2.0` exports it. The rest are in the source (and the
 ZenKit runtime) but unreleased, not yet on npm; node packs get them through a `link:` override.
 
-| Component        | Purpose                                      | On npm | Page                                                               |
-| ---------------- | -------------------------------------------- | ------ | ------------------------------------------------------------------ |
-| ZenWidget        | Shell for a whole node body                  | 0.2.0  | [Layout and primitives](UI-Layout-and-Primitives#zenwidget)     |
-| ZenRow           | Row whose children wrap                      | 0.2.0  | [Layout and primitives](UI-Layout-and-Primitives#zenrow)        |
-| ZenField         | Labelled control                             | 0.2.0  | [Layout and primitives](UI-Layout-and-Primitives#zenfield)      |
-| ZenSection       | Collapsible titled block (new)               | no     | [Layout and primitives](UI-Layout-and-Primitives#zensection)    |
-| ZenSections      | Groups ZenSections, optional accordion (new) | no     | [Layout and primitives](UI-Layout-and-Primitives#zensections)   |
-| ZenSplit         | Resizable panes (new)                        | no     | [Layout and primitives](UI-Layout-and-Primitives#zensplit)      |
-| ZenView          | Standard panel layout                        | 0.2.0  | [Layout and primitives](UI-Layout-and-Primitives#zenview)       |
-| ZenToolbar       | Panel header bar                             | 0.2.0  | [Layout and primitives](UI-Layout-and-Primitives#zentoolbar)    |
-| ZenScroll        | Themed scroll container                      | 0.2.0  | [Layout and primitives](UI-Layout-and-Primitives#zenscroll)     |
-| ZenButton        | Text button                                  | 0.2.0  | [Layout and primitives](UI-Layout-and-Primitives#zenbutton)     |
-| ZenIconButton    | Icon-only button                             | 0.2.0  | [Layout and primitives](UI-Layout-and-Primitives#zeniconbutton) |
-| ZenIcon          | MDI or image-URL icon                        | 0.2.0  | [Layout and primitives](UI-Layout-and-Primitives#zenicon)       |
-| ZenEmpty         | Empty state with the lotus mark (new)        | no     | [Layout and primitives](UI-Layout-and-Primitives#zenempty)      |
-| ZenInput         | Text, number, password, textarea             | 0.2.0  | [Inputs](UI-Inputs#zeninput)                                    |
-| ZenMentionInput  | Textarea with `@mentions`                    | no     | [Inputs](UI-Inputs#zenmentioninput)                             |
-| ZenNumber        | Numeric field with scrub and steppers        | 0.2.0  | [Inputs](UI-Inputs#zennumber)                                   |
-| ZenResolution    | Aspect-ratio and megapixel size picker       | no     | [Inputs](UI-Inputs#zenresolution)                               |
-| ZenDimensions    | Inline width × height                        | 0.2.0  | [Inputs](UI-Inputs#zendimensions)                               |
-| ZenSelect        | Dropdown                                     | 0.2.0  | [Inputs](UI-Inputs#zenselect)                                   |
-| ZenCombo         | Searchable, virtualised picker               | 0.2.0  | [Inputs](UI-Inputs#zencombo)                                    |
-| ZenSwitch        | Toggle switch                                | 0.2.0  | [Inputs](UI-Inputs#zenswitch)                                   |
-| ZenCheckbox      | Checkbox                                     | 0.2.0  | [Inputs](UI-Inputs#zencheckbox)                                 |
-| ZenDot           | Small on/off dot                             | 0.2.0  | [Inputs](UI-Inputs#zendot)                                      |
-| ZenToggleGroup   | Segmented single-select                      | 0.2.0  | [Inputs](UI-Inputs#zentogglegroup)                              |
-| ZenSlider        | Range slider                                 | 0.2.0  | [Inputs](UI-Inputs#zenslider)                                   |
-| ZenVolume        | Volume and mute                              | no     | [Inputs](UI-Inputs#zenvolume)                                   |
-| ZenCurveEditor   | 0–1 curve editor                             | no     | [Inputs](UI-Inputs#zencurveeditor)                              |
-| ZenColorPicker   | Colour picker                                | 0.2.0  | [Inputs](UI-Inputs#zencolorpicker)                              |
-| ZenPopover       | Anchored floating panel                      | 0.2.0  | [Overlays](UI-Overlays#zenpopover)                              |
-| ZenMenuItem      | Menu row, optional submenu                   | 0.2.0  | [Overlays](UI-Overlays#zenmenuitem)                             |
-| ZenMenuSeparator | Menu divider                                 | 0.2.0  | [Overlays](UI-Overlays#zenmenuseparator)                        |
-| ZenContextMenu   | Right-click menu                             | no     | [Overlays](UI-Overlays#zencontextmenu)                          |
-| ZenModal         | Centred dialog                               | 0.2.0  | [Overlays](UI-Overlays#zenmodal)                                |
-| ZenWindow        | Draggable, resizable window                  | 0.2.0  | [Overlays](UI-Overlays#zenwindow)                               |
-| ZenLightbox      | Image/video/audio viewer                     | 0.2.0  | [Media and LoRA](UI-Media-and-LoRA#zenlightbox)                 |
-| ZenMediaControls | Player controls for a media element          | no     | [Media and LoRA](UI-Media-and-LoRA#zenmediacontrols)            |
-| ZenMediaPicker   | Media browser modal                          | no     | [Media and LoRA](UI-Media-and-LoRA#zenmediapicker)              |
-| ZenTimeline      | Multi-track timeline                         | no     | [Media and LoRA](UI-Media-and-LoRA#zentimeline)                 |
-| ZenStepChart     | Sampler run chart                            | no     | [Media and LoRA](UI-Media-and-LoRA#zenstepchart)                |
-| LoraPicker       | LoRA combo                                   | no     | [Media and LoRA](UI-Media-and-LoRA#lorapicker)                  |
-| LoraBrowser      | Full LoRA library modal                      | no     | [Media and LoRA](UI-Media-and-LoRA#lorabrowser)                 |
-| LoraThumb        | LoRA preview tile                            | no     | [Media and LoRA](UI-Media-and-LoRA#lorathumb)                   |
-| LoraDetail       | Everything about one LoRA                    | no     | [Media and LoRA](UI-Media-and-LoRA#loradetail)                  |
-| JsonTree         | Collapsible JSON viewer                      | 0.2.0  | [Data](UI-Data#jsontree)                                        |
-| ZenFolderTree    | Folder tree                                  | no     | [Data](UI-Data#zenfoldertree)                                   |
+| Component        | Purpose                                      | On npm | Page                                                                 |
+| ---------------- | -------------------------------------------- | ------ | -------------------------------------------------------------------- |
+| ZenWidget        | Shell for a whole node body                  | 0.2.0  | [Layout and primitives](UI-Layout-and-Primitives#zenwidget)       |
+| ZenRow           | Row whose children wrap                      | 0.2.0  | [Layout and primitives](UI-Layout-and-Primitives#zenrow)          |
+| ZenField         | Labelled control                             | 0.2.0  | [Layout and primitives](UI-Layout-and-Primitives#zenfield)        |
+| ZenSection       | Collapsible titled block (new)               | no     | [Layout and primitives](UI-Layout-and-Primitives#zensection)      |
+| ZenSections      | Groups ZenSections, optional accordion (new) | no     | [Layout and primitives](UI-Layout-and-Primitives#zensections)     |
+| ZenSplit         | Resizable panes (new)                        | no     | [Layout and primitives](UI-Layout-and-Primitives#zensplit)        |
+| ZenResizeHandle  | Shared resize grip and input lifecycle (new) | no     | [Layout and primitives](UI-Layout-and-Primitives#zenresizehandle) |
+| ZenView          | Standard panel layout                        | 0.2.0  | [Layout and primitives](UI-Layout-and-Primitives#zenview)         |
+| ZenToolbar       | Panel header bar                             | 0.2.0  | [Layout and primitives](UI-Layout-and-Primitives#zentoolbar)      |
+| ZenScroll        | Themed scroll container                      | 0.2.0  | [Layout and primitives](UI-Layout-and-Primitives#zenscroll)       |
+| ZenButton        | Text button                                  | 0.2.0  | [Layout and primitives](UI-Layout-and-Primitives#zenbutton)       |
+| ZenIconButton    | Icon-only button                             | 0.2.0  | [Layout and primitives](UI-Layout-and-Primitives#zeniconbutton)   |
+| ZenIcon          | MDI or image-URL icon                        | 0.2.0  | [Layout and primitives](UI-Layout-and-Primitives#zenicon)         |
+| ZenEmpty         | Empty state with the lotus mark (new)        | no     | [Layout and primitives](UI-Layout-and-Primitives#zenempty)        |
+| ZenInput         | Text, number, password, textarea             | 0.2.0  | [Inputs](UI-Inputs#zeninput)                                      |
+| ZenMentionInput  | Textarea with `@mentions`                    | no     | [Inputs](UI-Inputs#zenmentioninput)                               |
+| ZenNumber        | Numeric field with scrub and steppers        | 0.2.0  | [Inputs](UI-Inputs#zennumber)                                     |
+| ZenResolution    | Aspect-ratio and megapixel size picker       | no     | [Inputs](UI-Inputs#zenresolution)                                 |
+| ZenDimensions    | Inline width × height                        | 0.2.0  | [Inputs](UI-Inputs#zendimensions)                                 |
+| ZenSelect        | Dropdown                                     | 0.2.0  | [Inputs](UI-Inputs#zenselect)                                     |
+| ZenCombo         | Searchable, virtualised picker               | 0.2.0  | [Inputs](UI-Inputs#zencombo)                                      |
+| ZenSwitch        | Toggle switch                                | 0.2.0  | [Inputs](UI-Inputs#zenswitch)                                     |
+| ZenCheckbox      | Checkbox                                     | 0.2.0  | [Inputs](UI-Inputs#zencheckbox)                                   |
+| ZenDot           | Small on/off dot                             | 0.2.0  | [Inputs](UI-Inputs#zendot)                                        |
+| ZenToggleGroup   | Segmented single-select                      | 0.2.0  | [Inputs](UI-Inputs#zentogglegroup)                                |
+| ZenSlider        | Range slider                                 | 0.2.0  | [Inputs](UI-Inputs#zenslider)                                     |
+| ZenVolume        | Volume and mute                              | no     | [Inputs](UI-Inputs#zenvolume)                                     |
+| ZenCurveEditor   | 0–1 curve editor                             | no     | [Inputs](UI-Inputs#zencurveeditor)                                |
+| ZenColorPicker   | Colour picker                                | 0.2.0  | [Inputs](UI-Inputs#zencolorpicker)                                |
+| ZenPopover       | Anchored floating panel                      | 0.2.0  | [Overlays](UI-Overlays#zenpopover)                                |
+| ZenMenuItem      | Menu row, optional submenu                   | 0.2.0  | [Overlays](UI-Overlays#zenmenuitem)                               |
+| ZenMenuSeparator | Menu divider                                 | 0.2.0  | [Overlays](UI-Overlays#zenmenuseparator)                          |
+| ZenContextMenu   | Right-click menu                             | no     | [Overlays](UI-Overlays#zencontextmenu)                            |
+| ZenModal         | Centred dialog                               | 0.2.0  | [Overlays](UI-Overlays#zenmodal)                                  |
+| ZenWindow        | Draggable, resizable window                  | 0.2.0  | [Overlays](UI-Overlays#zenwindow)                                 |
+| ZenLightbox      | Image/video/audio viewer                     | 0.2.0  | [Media and LoRA](UI-Media-and-LoRA#zenlightbox)                   |
+| ZenMediaControls | Player controls for a media element          | no     | [Media and LoRA](UI-Media-and-LoRA#zenmediacontrols)              |
+| ZenMediaPicker   | Media browser modal                          | no     | [Media and LoRA](UI-Media-and-LoRA#zenmediapicker)                |
+| ZenTimeline      | Multi-track timeline                         | no     | [Media and LoRA](UI-Media-and-LoRA#zentimeline)                   |
+| ZenStepChart     | Sampler run chart                            | no     | [Media and LoRA](UI-Media-and-LoRA#zenstepchart)                  |
+| LoraPicker       | LoRA combo                                   | no     | [Media and LoRA](UI-Media-and-LoRA#lorapicker)                    |
+| LoraBrowser      | Full LoRA library modal                      | no     | [Media and LoRA](UI-Media-and-LoRA#lorabrowser)                   |
+| LoraThumb        | LoRA preview tile                            | no     | [Media and LoRA](UI-Media-and-LoRA#lorathumb)                     |
+| LoraDetail       | Everything about one LoRA                    | no     | [Media and LoRA](UI-Media-and-LoRA#loradetail)                    |
+| JsonTree         | Collapsible JSON viewer                      | 0.2.0  | [Data](UI-Data#jsontree)                                          |
+| ZenFolderTree    | Folder tree                                  | no     | [Data](UI-Data#zenfoldertree)                                     |
 
 Non-component exports:
 
