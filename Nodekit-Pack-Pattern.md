@@ -19,15 +19,19 @@ Five frontend files, two Python files and one command give you one node with a V
 
 ```ts
 // frontend/framework.ts — the pack's one import of nodekit
-import { createNodekit, defineNode, type WidgetOptions, type NodeDef } from '@nynxz/zenkit-nodekit'
+import { createNodekit } from '@nynxz/zenkit-nodekit'
 import manifest from '../pack.json'
 
+// Everything identity-free (defineNode, readMediaDrop, openZenPanel, the types, …)…
+export * from '@nynxz/zenkit-nodekit'
+// …and what createNodekit binds to this pack.
 export const {
   NAMESPACE,
   DISPLAY_NAME,
   nodeId,
   typeId,
   route,
+  routeUrl,
   settingId,
   registerNodes,
   discoverNodes,
@@ -36,9 +40,10 @@ export const {
   mountWidget,
   addNodeHeaderButton,
   mediaLibrary,
+  thumbUrl,
+  uploadOrReuse,
+  mediaInfo,
 } = createNodekit(manifest)
-export { defineNode }
-export type { WidgetOptions, NodeDef }
 ```
 
 ```ts
@@ -115,7 +120,7 @@ Both real packs use the same shape:
 ```
 pack.json                   identity: namespace, displayName, category
 package.json                nodekit (dev) + zenkit-ui (dep)
-pnpm-workspace.yaml         link: overrides for local ZenKit development
+.pnpmfile.cjs               optional: link a local ZenKit checkout (ZENKIT_DEV)
 vite.config.mts             zenPluginConfig({ srcDir: './frontend', outDir: 'web' })
 tsconfig.json
 __init__.py                 V3: re-exports comfy_entrypoint; WEB_DIRECTORY = "./web"
@@ -170,22 +175,21 @@ createNodekit(pack: PackManifest): Nodekit
 
 `Nodekit` is the `Identity` above plus these bound helpers:
 
-| Member                | Signature                                             | Purpose                                                                                                                                      |
-| --------------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `registerNodes`       | `(defs: NodeDef[], extensionName?: string) => void`   | Register every def as one ComfyUI extension (name defaults to `NAMESPACE`)                                                                   |
-| `discoverWidgets`     | `(modules: Record<string, unknown>) => NodeDef[]`     | Turn a `widgets/*.vue` glob into defs by filename                                                                                            |
-| `discoverNodes`       | `(modules: Record<string, unknown>) => NodeDef[]`     | Flatten a glob of modules that default-export a `NodeDef` or `NodeDef[]`                                                                     |
-| `widgetTypes`         | `(modules) => string[]`                               | The io types a widget glob registers, sorted                                                                                                 |
-| `mountWidget`         | `(node, opts: MountOptions) => { widget: DOMWidget }` | Mount a component in a node body yourself ([details](Nodekit-Panels-and-Canvas#mountwidget))                                              |
-| `addNodeHeaderButton` | `(node, widgetEl, opts) => NodeHeaderButtonHandle`    | A button in the node title bar ([details](Nodekit-Panels-and-Canvas#addnodeheaderbutton))                                                 |
-| `mediaLibrary`        | `MediaLibrary`                                        | Lists ComfyUI's media folders through the pack's `/<ns>/media` route ([details](Nodekit-Media#medialibrary)). Unreleased, not yet on npm. |
+| Member                | Signature                                             | Purpose                                                                                                          |
+| --------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `registerNodes`       | `(defs: NodeDef[], extensionName?: string) => void`   | Register every def as one ComfyUI extension (name defaults to `NAMESPACE`)                                       |
+| `discoverWidgets`     | `(modules: Record<string, unknown>) => NodeDef[]`     | Turn a `widgets/*.vue` glob into defs by filename                                                                |
+| `discoverNodes`       | `(modules: Record<string, unknown>) => NodeDef[]`     | Flatten a glob of modules that default-export a `NodeDef` or `NodeDef[]`                                         |
+| `widgetTypes`         | `(modules) => string[]`                               | The io types a widget glob registers, sorted                                                                     |
+| `mountWidget`         | `(node, opts: MountOptions) => { widget: DOMWidget }` | Mount a component in a node body yourself ([details](Nodekit-Panels-and-Canvas#mountwidget))                  |
+| `addNodeHeaderButton` | `(node, widgetEl, opts) => NodeHeaderButtonHandle`    | A button in the node title bar ([details](Nodekit-Panels-and-Canvas#addnodeheaderbutton))                     |
+| `routeUrl`            | `(path: string) => string`                            | The full URL of a pack route (`route(path)` through ComfyUI's `api.apiURL`, so base-path safe): what to `fetch`  |
+| `mediaLibrary`        | `MediaLibrary`                                        | Lists ComfyUI's media folders through the pack's `/<ns>/media` route ([details](Nodekit-Media#medialibrary)). |
 
-Identity-free exports (`defineNode`, `useDragSurface`, `viewUrl`, `openZenPanel`,
-`hasZenPanels`, `openViewer`, `registerSlotLink`, the media-ref helpers) are imported directly and
-usually re-exported from `framework.ts`.
-
-> Note: `discoverWidgets` and `widgetTypes` exist only on the `createNodekit` result; the unbound
-> functions are not exported from the package.
+Everything else (`defineNode`, `useDragSurface`, `viewUrl`, `openZenPanel`, `hasZenPanels`,
+`openViewer`, `registerSlotLink`, the media-ref helpers, the types) needs no identity, and
+`framework.ts` re-exports it with `export *`. The identity-bound helpers exist only on the
+`createNodekit` result, so the two never collide.
 
 ## Widgets by filename
 
@@ -413,7 +417,7 @@ halves move together.
 | `identity`     | `NAMESPACE`, `DISPLAY_NAME`, `CATEGORY`, `ROUTE_PREFIX`, `WIDGET_IO_PREFIX`, `LOG_PREFIX`, `node_id()`, `type_id()`, `route()`, `setting_id()` |
 | `io_types`     | `widget_type()`, `inline_widget()`, `advanced()`, `widget_io_type()`, `widget_input()`                                                         |
 | `autodiscover` | `load_nodes(package, paths)`                                                                                                                   |
-| `media_api`    | `register(routes)`, `path_of(ref)`, `resolve(ref)`, `media_info(path)`, `list_media()`, `find_input()`, `kind_of()`                            |
+| `media_api`    | `register(routes)`, `path_of(ref)`, `resolve(ref)`, `media_info(path)`, `list_media()`, `find_input()`, `media_kind()`                         |
 | `jobs`         | `Job(name, total=0, …)` with `update()` / `done()` / `fail()` (a context manager), `emit()`                                                    |
 | `server`       | `routes` (ComfyUI's route table, `None` outside ComfyUI), `route()`, `send(event, payload, client_id=None)`, `request_allowed(request)`        |
 
@@ -485,11 +489,11 @@ if routes is not None:
         ...
 ```
 
-| Check        | Rule                                                                                                                                                                                                        |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Host         | While ComfyUI listens only on loopback (the default), the `Host` must be `localhost`, `127.0.0.1` or `[::1]`. `--listen <addr>` also allows that address; a wildcard `--listen` (`0.0.0.0`, `::`) skips it. |
-| Origin       | When present, its host and port must equal the `Host` header's.                                                                                                                                             |
-| Content type | A non-GET request with a body must send `application/json` (a cross-site form can't without a CORS preflight). Send `headers: { 'Content-Type': 'application/json' }` from the frontend.                    |
+| Check        | Rule                                                                                                                                                                                                                                                                                                                                                                                        |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Host         | While ComfyUI listens only on loopback (the default), the `Host` must be `localhost`, `127.0.0.1` or `[::1]`. `--listen <addr>` also allows that address and this machine's own name; a wildcard `--listen` (`0.0.0.0`, `::`) skips it. Behind a reverse proxy, list the names it serves ComfyUI under in `ZENKIT_ALLOWED_HOSTS` (comma-separated); the proxy must pass the `Host` through. |
+| Origin       | When present, its host and port must equal the `Host` header's.                                                                                                                                                                                                                                                                                                                             |
+| Content type | A non-GET request with a body must send `application/json` (a cross-site form can't without a CORS preflight). Send `headers: { 'Content-Type': 'application/json' }` from the frontend.                                                                                                                                                                                                    |
 
 A refused request gets `403 {"error": "forbidden: …"}` and one warning in the log per path. The
 media routes run the same check, so a rebound page can't list or probe ComfyUI's folders either.
@@ -525,7 +529,6 @@ events go nowhere. Run the work in a task or thread so the route that starts it 
 import { zenPluginConfig } from '@nynxz/zenkit-nodekit/vite'
 
 export default zenPluginConfig({
-  name: 'comfyui-zencut',
   configUrl: import.meta.url,
   srcDir: './frontend',
   outDir: 'web', // matches WEB_DIRECTORY in __init__.py
@@ -534,7 +537,7 @@ export default zenPluginConfig({
 
 | Option          | Default             | Description                                                                                                                                                           |
 | --------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`          | required            | Pack name; also the `data-extension` attribute on the injected `<style>`                                                                                              |
+| `name`          | package.json `name` | Pack name; also the `data-extension` attribute on the injected `<style>`                                                                                              |
 | `configUrl`     | required            | Always `import.meta.url`                                                                                                                                              |
 | `srcDir`        | `'./src'`           | Frontend source; `@` aliases to it                                                                                                                                    |
 | `entry`         | `${srcDir}/main.ts` | Entry file                                                                                                                                                            |
@@ -551,6 +554,8 @@ What the preset does:
 - Sets `resolve.dedupe: ['vue']`. Two Vue copies silently break reactivity; this happens as soon as a
   `@nynxz/zenkit-*` package is consumed through a link.
 - Defines `process.env.NODE_ENV = "production"`, outputs one unminified `main.js`.
+- Names code split off by a dynamic `import()` `chunks/*.mjs`: ComfyUI imports every `.js` under
+  `WEB_DIRECTORY` at startup, which would load it all up front.
 
 ### tsconfig.json
 
@@ -594,40 +599,61 @@ Add `frontend/vite-env.d.ts` with `/// <reference types="vite/client" />` for `i
     "sync": "zenkit-nodekit sync",
     "check": "zenkit-nodekit sync --check && zenkit-nodekit check-widgets && vue-tsc --noEmit && vite build"
   },
-  "dependencies": { "@nynxz/zenkit-ui": "^0.2.0" },
+  "dependencies": { "@nynxz/zenkit-ui": "^0.3.0" },
   "devDependencies": {
-    "@nynxz/zenkit-nodekit": "^0.2.0",
-    "vite": "8.2.2",
-    "@vitejs/plugin-vue": "6.0.8",
+    "@nynxz/zenkit-nodekit": "^0.3.0",
+    "vite": "^6.3.5",
+    "@vitejs/plugin-vue": "^5.2.3",
     "vue-tsc": "^3.3.11"
   },
   "peerDependencies": { "vue": "3.5.42" }
 }
 ```
 
-### Developing against a local ZenKit (pnpm overrides)
+### Installing ZenKit
 
-Both packs sit next to a ZenKit checkout and link to it:
+Install both packages from npm:
 
-```yaml
-# pnpm-workspace.yaml
-# pnpm refuses packages published in the last 24h; these are ours.
-minimumReleaseAgeExclude:
-  - '@nynxz/zenkit-ui'
-  - '@nynxz/zenkit-nodekit'
-overrides:
-  '@nynxz/zenkit-nodekit': link:../ZenKit/packages/nodekit
-  '@nynxz/zenkit-ui': link:../ZenKit/packages/ui
+```sh
+pnpm add @nynxz/zenkit-ui@^0.3.0
+pnpm add -D @nynxz/zenkit-nodekit@^0.3.0
+```
+
+### Developing against a local ZenKit
+
+To work on ZenKit and a pack at once, add this `.pnpmfile.cjs` to the pack. When `ZENKIT_DEV`
+points at a ZenKit checkout it rewrites the two dependencies to `link:` and skips the lockfile;
+without it, installs come from npm as usual.
+
+<!-- prettier-ignore -->
+```js
+const dir = process.env.ZENKIT_DEV;
+const local = dir && {
+  "@nynxz/zenkit-ui": `link:${dir}/packages/ui`,
+  "@nynxz/zenkit-nodekit": `link:${dir}/packages/nodekit`,
+};
+function readPackage(pkg) {
+  if (!local) return pkg;
+  for (const field of ["dependencies", "devDependencies"])
+    for (const name of Object.keys(pkg[field] ?? {})) if (local[name]) pkg[field][name] = local[name];
+  return pkg;
+}
+module.exports = {
+  hooks: {
+    readPackage,
+    updateConfig: (config) => (local ? { ...config, useLockfile: false, optimisticRepeatInstall: false } : config),
+  },
+};
+```
+
+```sh
+ZENKIT_DEV=../ZenKit pnpm install                                          # link the checkout
+pnpm install --frozen-lockfile --config.optimistic-repeat-install=false    # back to npm
 ```
 
 - A link resolves through the package's `exports`, which point at `dist/`. Run `pnpm build` in
-  ZenKit before building the pack, or the pack sees stale code.
-- The override requires the sibling layout (`../ZenKit`).
-- Remove the overrides to build against npm.
-
-> Note: the media API (`readMediaDrop`, `mediaLibrary`, …) is unreleased, not yet on npm.
-> `@nynxz/zenkit-nodekit@0.2.0` on npm lacks it, so both packs only build through the `link:`
-> override today.
+  ZenKit first, and again after changing it, or the pack sees stale code.
+- The lockfile is not written while linked, so it keeps describing the npm versions.
 
 ### Shipping
 

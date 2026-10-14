@@ -10,7 +10,7 @@ the links for details.
 
 | Member    | Signature                    | Notes                                            |
 | --------- | ---------------------------- | ------------------------------------------------ |
-| `version` | `string`                     | `'0.2.0'`                                        |
+| `version` | `string`                     | `'0.3.0'`                                        |
 | `ready`   | `Promise<ZenKitApi>`         | Resolves once installed.                         |
 | `require` | `(range: string) => boolean` | Supports `^x.y.z`, `>=x.y.z` and exact versions. |
 
@@ -34,8 +34,10 @@ the links for details.
 | `register`        | `(reg: AppRegistration) => () => void`                     |
 | `registered`      | `() => AppRegistration[]`                                  |
 | `open`            | `(idOrKey: string, opts?: { path?; query? }) => AppHandle` |
-| `close`           | `() => void`                                               |
-| `restore`         | `() => boolean`                                            |
+| `minimize`        | `() => void`                                               |
+| `close`           | `(idOrKey?: string) => void`                               |
+| `restore`         | `(idOrKey?: string) => boolean`                            |
+| `running`         | `() => AppLocation[]`                                      |
 | `minimized`       | `() => AppLocation \| null`                                |
 | `current`         | `() => string \| null`                                     |
 | `navigate`        | `(path: string, opts?: { query?; replace? }) => void`      |
@@ -176,16 +178,31 @@ The ownership ledger the Zen Inspector reads. `registerZenPlugin` reports into i
 
 ### `workspaces` ([guide](Panels-and-Workspaces#zenworkspaces))
 
-| Member     | Signature                                               |
-| ---------- | ------------------------------------------------------- |
-| `list`     | `() => WorkspaceInfo[]` (`{ id, name }`)                |
-| `current`  | `() => string \| null`                                  |
-| `create`   | `(name?: string) => string`                             |
-| `activate` | `(id: string \| null) => void`                          |
-| `rename`   | `(id: string, name: string) => void`                    |
-| `remove`   | `(id: string) => void`                                  |
-| `tile`     | `(panelId: string) => void`                             |
-| `onChange` | `(cb: (current: string \| null) => void) => () => void` |
+| Member     | Signature                                                      |
+| ---------- | -------------------------------------------------------------- |
+| `list`     | `() => WorkspaceInfo[]` (`{ id, name, scope }`)                |
+| `current`  | `() => string \| null`                                         |
+| `create`   | `(name?: string, opts?: { scope?: WorkspaceScope }) => string` |
+| `activate` | `(id: string \| null) => void`                                 |
+| `rename`   | `(id: string, name: string) => void`                           |
+| `remove`   | `(id: string) => void`                                         |
+| `pin`      | `(id: string, global: boolean) => void`                        |
+| `tile`     | `(panelId: string) => void`                                    |
+| `of`       | `(panelId: string) => string \| null`                          |
+| `onChange` | `(cb: (current: string \| null) => void) => () => void`        |
+
+`WorkspaceScope` is `'workflow' | 'global'`.
+
+### `workflows` ([guide](Panels-and-Workspaces#zenworkflows))
+
+| Member     | Signature                                                                      |
+| ---------- | ------------------------------------------------------------------------------ |
+| `current`  | `() => WorkflowInfo \| null`                                                   |
+| `list`     | `() => WorkflowInfo[]` (`{ key, name, modified, temporary, active, running }`) |
+| `open`     | `(key: string) => Promise<boolean>`                                            |
+| `pinned`   | `() => string[]`                                                               |
+| `pin`      | `(key: string, pinned: boolean) => void`                                       |
+| `onChange` | `(cb: (current: WorkflowInfo \| null) => void) => () => void`                  |
 
 ### `docks` ([guide](Panels-and-Workspaces#zendocks))
 
@@ -264,12 +281,14 @@ design and never prefixed: plugins share them on purpose.
 
 ### Vue
 
-| Export        | Signature                                                          |
-| ------------- | ------------------------------------------------------------------ |
-| `mountVue`    | `(component, props?) => (el, ctx?) => () => void`                  |
-| `useJob`      | `(match: (job: Job) => boolean) => DeepReadonly<Ref<Job \| null>>` |
-| `useLightbox` | `() => Lightbox` (`isOpen`, `index`, `open`, `show`, `close`)      |
-| `Lightbox`    | type                                                               |
+| Export           | Signature                                                          |
+| ---------------- | ------------------------------------------------------------------ |
+| `mountVue`       | `(component, props?) => (el, ctx?) => () => void`                  |
+| `mountVueApp`    | `(component, props?) => (el, ctx: AppContext) => () => void`       |
+| `useAppLocation` | `(router: AppRouter) => DeepReadonly<Ref<AppLocation>>`            |
+| `useJob`         | `(match: (job: Job) => boolean) => DeepReadonly<Ref<Job \| null>>` |
+| `useLightbox`    | `() => Lightbox` (`isOpen`, `index`, `open`, `show`, `close`)      |
+| `Lightbox`       | type                                                               |
 
 ### Fallbacks
 
@@ -282,27 +301,27 @@ design and never prefixed: plugins share them on purpose.
 
 | Export                                      | Signature                                                                      |
 | ------------------------------------------- | ------------------------------------------------------------------------------ |
-| `thumbUrl`                                  | `(ref: { filename; subfolder?; type? }, size = 256) => string`                 |
-| `mediaKindOf`                               | `(nameOrUrl: string) => 'image' \| 'video' \| 'audio'` (GIF is an image)       |
+| `zenThumbUrl`                               | `(ref: { filename; subfolder?; type? }, size = 256) => string`                 |
+| `mediaKind`                                 | `(nameOrUrl: string) => 'image' \| 'video' \| 'audio'` (GIF is an image)       |
 | `parseMediaRef`                             | `(ref: string) => { type; subfolder; filename } \| null` for ComfyUI file refs |
-| `setImageDragData`                          | `(e: DragEvent, img, dragImage?) => void`                                      |
-| `readImageDragData`                         | `(e: DragEvent) => DroppedImage[]`                                             |
-| `hasImageDragData`                          | `(e: DragEvent) => boolean`                                                    |
+| `setMediaDragData`                          | `(e: DragEvent, img, dragImage?) => void`                                      |
+| `readMediaDragData`                         | `(e: DragEvent) => DroppedMedia[]`                                             |
+| `hasMediaDragData`                          | `(e: DragEvent) => boolean`                                                    |
 | `setMediaListDragData`                      | `(e: DragEvent, list: MediaListRef) => void`                                   |
-| `readMediaListDrop`                         | `(e: DragEvent) => Promise<{ title?; items: DroppedImage[] }>`                 |
-| `ZEN_IMAGE_MIME`                            | `'application/x-zenkit-image'`                                                 |
+| `readMediaListDragData`                     | `(e: DragEvent) => Promise<{ title?; items: DroppedMedia[] }>`                 |
+| `ZEN_MEDIA_MIME`                            | `'application/x-zenkit-image'`                                                 |
 | `COMFY_ASSET_MIME`                          | `'application/x-comfy-asset-info'`                                             |
 | `LAST_CHANNEL`                              | `'$last'`: the channel to subscribe to for the newest image on any channel     |
 | `ZEN_MEDIA_LIST_MIME`                       | `'application/x-zenkit-media-list'`                                            |
 | `ComfyAssetType`                            | type: `'input' \| 'output' \| 'temp'`                                          |
-| `DroppedImage`, `MediaListRef`, `MediaList` | types                                                                          |
+| `DroppedMedia`, `MediaListRef`, `MediaList` | types                                                                          |
 
 ### Contract types
 
 The `window.ZenKit` contract, types only: `ZenKitApi`, `PanelSpec`, `PanelHandle`, `PanelContext`,
 `PanelApi`, `PanelCommand`, `PanelRegistration`, `PanelStatus`, `PanelEvent`, `DockSide`,
-`DockZoneSide`, `DockState`, `WorkspaceInfo`, `ChromeSettings`, `Branding`, `Rect`,
-`AppRegistration`, `AppRoute`, `AppHandle`, `AppRouter`, `AppLocation`, `RouteContext`, `Job`,
+`DockZoneSide`, `DockState`, `WorkspaceInfo`, `WorkspaceScope`, `WorkflowInfo`, `ChromeSettings`, `Branding`, `Rect`,
+`AppRegistration`, `AppRoute`, `AppHandle`, `AppRouter`, `AppLocation`, `AppContext`, `RouteContext`, `Job`,
 `JobStatus`, `JobStartOptions`, `JobUpdate`, `JobHandle`, `ChannelImage`, `ChannelInput`,
 `TaskbarWidget`, `ThemePack`, `ThemeSplash`, `ThemeMode`, `ZenStore`, `ZenStorage`,
 `ZenBackground`, `ZenBackgroundEffect`, `ZenBackgrounds`, `BackgroundContext`, `BackgroundFit`,
